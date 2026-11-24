@@ -2822,10 +2822,73 @@ test.describe("The road on to Stonebridge: the Riverlands and the Meadowlands (t
 });
 
 // The zone loop (docs/zones/loop.md; the user's, November 2026: too many rules per zone, a mess to manage; one loop,
-// the same for every zone, the foes' ways their own): a zone is open, its packs come for you, two at a time
+// the same for every zone, the foes' ways their own): a zone is open, its packs come for you, one at a time
 test.describe("The zone loop, the same for every zone", () => {
+    // (the user's, November 2026, an archer: shot from the start's side of the line, the first rats were struck 10 or 20
+    // times and never fell: they wouldn't cross out of their zone, went home and were mended, and again)
+    test("a foe you strike from over its zone's line comes for you, and isn't mended", async ({ page }) => {
+        test.setTimeout(120000);
+        await enterWorld(page);
+        await atThePoint(page);
+        const spot = await page.evaluate(() => {
+            const gs = window.__PHASER_GAME.scene.getScene('GameScene'), fd = gs.fieldDemons;
+            const rat = fd.foes.find(f => f.kind === 'rat' && Math.hypot(f.post.x - 6328, f.post.y - 12904) < 64).post;     // (the rats' pack, by the start's wood)
+            let best = null;
+            for (let y = rat.y - 200; y <= rat.y + 200; y += 8) for (let x = rat.x - 200; x <= rat.x + 200; x += 8) {
+                if (!fd._open(x, y) || gs.overworld.zoneAt(x, y)?.id !== 33) continue;
+                const d = Math.hypot(x - rat.x, y - rat.y);
+                if (d > 100 && (!best || d < best.d)) best = { x, y, d, beyond: fd._beyond(x, y) };
+            }
+            return best;
+        });
+        expect(spot).not.toBe(null);
+        await keepUp(page);
+        await standAt(page, spot.x, spot.y);
+        const r = await page.evaluate(() => new Promise(resolve => {
+            const gs = window.__PHASER_GAME.scene.getScene('GameScene'), fd = gs.fieldDemons;
+            const f = fd.foes.find(f => f.kind === 'rat' && f.hp > 0 && Math.hypot(f.post.x - 6328, f.post.y - 12904) < 64);
+            fd._strikeFoe(f, Math.floor(f.maxHp / 2), fd._feet(fd.you));
+            const hp = f.hp, from = Math.hypot(f.foe.x - fd._feet(fd.you).x, f.foe.y - fd._feet(fd.you).y);
+            setTimeout(() => {
+                const me = fd._feet(fd.you);
+                resolve({ hp, now: f.hp, state: f.state, from, to: Math.hypot(f.foe.x - me.x, f.foe.y - me.y) });
+            }, 4000);
+        }));
+        expect(r.now, JSON.stringify(r)).toBe(r.hp);
+        expect(r.state).not.toBe('post');
+        expect(r.to).toBeLessThan(r.from - 20);
+    });
+
+    // (the user's, November 2026: at a few points too many charging them at once, gameplay reduced to button mashing;
+    // they like to see what they're doing and have to think)
+    test("hunting, one pack at a time comes for you, and the pack you strike first is the climb's first step", async ({ page }) => {
+        test.setTimeout(120000);
+        await enterWorld(page);
+        await atThePoint(page);
+        await keepUp(page);
+        await hunting(page);
+        const most = await page.evaluate(() => new Promise(resolve => {
+            const gs = window.__PHASER_GAME.scene.getScene('GameScene'), fd = gs.fieldDemons;
+            let most = 0;
+            const t = setInterval(() => {
+                most = Math.max(most, new Set(fd.foes.filter(f => f.hp > 0 && !['post', 'home', 'dead'].includes(f.state)).map(f => f.pack)).size);
+            }, 100);
+            setTimeout(() => { clearInterval(t); resolve(most); }, 8000);
+        }));
+        expect(most).toBe(1);
+        // A pack not hunting you, struck first: the climb's first step, its foes made for it
+        const r = await page.evaluate(() => {
+            const fd = window.__PHASER_GAME.scene.getScene('GameScene').fieldDemons;
+            const hunter = fd.foes.find(f => f.hp > 0 && f.state !== 'post' && f.state !== 'home').pack;
+            const other = fd.foes.find(f => f.hp > 0 && f.pack !== hunter && f.state === 'post');
+            fd._strikeFoe(other, 1, { x: other.foe.x, y: other.foe.y + 30 });
+            return { step: fd.order.get(other.pack), mine: other.step };
+        });
+        expect(r).toEqual({ step: 0, mine: 0 });
+    });
+
     for (const fam of ['z35', 'z19']) {
-        test(`${fam}: stood in it far from every pack, its packs come for you, never more than two at once (the user's: they had to go looking for foes in the Meadowlands, and below Riverhold)`, async ({ page }) => {
+        test(`${fam}: stood in it far from every pack, its packs come for you, one at a time (the user's: they had to go looking for foes in the Meadowlands, and below Riverhold)`, async ({ page }) => {
             test.setTimeout(150000);
             await enterWorld(page, '/', fam);
             await hunting(page);
@@ -2860,7 +2923,7 @@ test.describe("The zone loop, the same for every zone", () => {
                 most = Math.max(most, (await after()).length);
                 await page.waitForTimeout(500);
             }
-            expect(most, 'packs after you at once').toBeLessThanOrEqual(2);
+            expect(most, 'packs after you at once').toBeLessThanOrEqual(1);
             // (and they get to you: the nearest within a few tiles)
             const near = () => page.evaluate((fam) => {
                 const gs = window.__PHASER_GAME.scene.getScene('GameScene'), me = gs.localPlayer.sprite;

@@ -54,7 +54,7 @@ const GUARD_SEES = 7.5 * TILE;  // ...a wood's guard within this: their posts ha
 // foes, and wanted packs pursuing them, in the way of where they're going, not all at once): in a zone you haven't
 // cleared its packs come for you wherever you are in it, HUNTERS packs at most after you at a time, the nearest
 // first wherever it is in the zone (it was within 28 tiles, and the user still went looking in the Meadowlands), the next HUNT_LULL_MS after one's beaten; one far off (past HUNT_SIGHT) comes at HUNT_PACE at least
-const HUNTERS = 2;
+const HUNTERS = 1;      // (two at once, the user's, November 2026: too many charging, a fight of button mashing; they like to see what they're doing and think)
 const HUNT_LULL_MS = 2500;
 const HUNT_LOOK_MS = 500;
 const HUNT_SIGHT = 9 * TILE;
@@ -565,6 +565,7 @@ export class FieldDemons {
         if (f.state === 'post' || f.state === 'home') this._roused(f);
         // (a guard struck, they're all after you now: no more warnings, the road no refuge from their shots; the user's)
         if (f.guard) this.provoked = true;
+        else for (const o of this.foes) if (o.pack === f.pack && !o.guard) o.struck = true;
         audio.play('hit_blade', { volume: 0.8 });
         fx.impact('metal', foe.x, foe.y - 22, foe.y);
         this._pop(foe.x, foe.y - foe.tall, short(damage), colour, words ? 24 : 20);
@@ -593,7 +594,9 @@ export class FieldDemons {
 
     /** One of a pack is after you: they all are. */
     _rouse(pack, hunts = false) {
-        this._takeOn(pack);
+        // (hunting you, its step waits till it's fought: set off first, the hunters took the climb's first steps and the
+        // pack you shot first was a step up, the user's)
+        if (!hunts) this._takeOn(pack);
         for (const o of this.foes) if (o.pack === pack && o.hp > 0 && (o.state === 'post' || o.state === 'home')) this._roused(o, hunts);
     }
 
@@ -1175,6 +1178,7 @@ export class FieldDemons {
             if (f.state === 'home') {
                 f.state = 'post';
                 f.hp = Math.max(f.hp, f.maxHp);     // home again, mended
+                f.struck = false;
                 f.idle = null;
                 f.foe.rest();
                 if (f.spec.boss && f.met) this._bossResets(f);
@@ -1388,7 +1392,9 @@ export class FieldDemons {
         // (and one posted on open ground keeps out of the land beyond, the elves' woods: followed in and swung at, a
         // Market Fields rider brought the sorceress on the user; you in there, it waits at the edge, still after you)
         if (land && f.openLand && this._beyond(x, y)) return false;
-        if (f.zone === null) return true;
+        // (nor one you've struck, its pack with it: shot from over its zone's line, the first rats went home and were
+        // mended, struck ten or twenty times and never felled, the user's; you began it, it comes for you)
+        if (f.zone === null || f.struck) return true;
         const z = this.scene.overworld?.zoneAt?.(x, y);
         return !z || z.id === f.zone;
     }
