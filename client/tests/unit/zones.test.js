@@ -3,8 +3,8 @@
 // class, about ten buys up the whole road (the user's: sixty in a couple of waves, then seventeen, were too many), and
 // spent to the last doesn't put the weakest hero a pack ahead; no new hero skips a pack's upgrades for long.
 import { describe, test, expect } from 'vitest';
+import { WORLD } from '../../src/world/places.js';
 import { ZONES, ORDER, packEssence, strengthFor, tooStrong, BOSS_STEP, cleared, comeToFor, EDGE } from '../../src/battle/zones.js';
-import MARKET from '../../src/battle/market.json';
 import { Upgrades } from '../../src/upgrades/Upgrades.js';
 import { account } from '../../src/account/account.js';
 
@@ -215,10 +215,18 @@ describe("The world's edge: the guards round the land not built yet and the wood
 });
 
 describe('Where you come to', () => {
-    test("fallen on the road past the Market Fields, you come to on the bridge by Highmarket, mended (the user's, November 2026: put all the way back at Riverhold, and no healer near the bridge)", () => {
-        for (const zone of [20, 19, 25]) expect(comeToFor(zone)).toEqual({ x: MARKET.bridge[0], y: MARKET.bridge[1] });
+    // (a city on the world: where you stand below its icon, as you do coming out of it)
+    const at = (name) => { const p = WORLD.places.find(p => p.name === name); return { x: p.x, y: p.y }; };
+    test("fallen anywhere, you come to at the last city you've reached on the road (the user's, 30 November 2026): Riverhold at first, where heroes start", () => {
+        expect(comeToFor({})).toEqual(at('Riverhold'));
+        expect(comeToFor(null)).toEqual(at('Riverhold'));
+        expect(comeToFor({ 'cleared-z35': true })).toEqual(at('Riverhold'));
     });
-    test('fallen anywhere else, where you set out, as before', () => {
-        for (const zone of [35, 33, 28, null]) expect(comeToFor(zone)).toBe(null);
+    test('then Highmarket, once Sir Aldous on its bridge has fallen', () => {
+        expect(comeToFor({ 'cleared-z35': true, 'cleared-z28': true })).toEqual(at('Highmarket'));
+        expect(comeToFor({ 'cleared-z35': true, 'cleared-z28': true, 'cleared-z20': true })).toEqual(at('Highmarket'));
+    });
+    test("then Stonebridge, once the Meadowlands' Master Infantryman at its bridge has fallen", () => {
+        expect(comeToFor({ 'cleared-z35': true, 'cleared-z28': true, 'cleared-z20': true, 'cleared-z19': true })).toEqual(at('Stonebridge'));
     });
 });

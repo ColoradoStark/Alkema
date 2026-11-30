@@ -1,10 +1,8 @@
-// The spells' effects (Wesnoth's projectiles and halos), their icons and their particles (tools/spellgen.py): loaded
+// The spells' effects (Wesnoth's projectiles and halos) and their particles (tools/spellgen.py): loaded
 // as a fight out on the world comes near (FieldDemons.js) and let go after.
 
 export const FX = 'spell-fx';           // the spells' effects: Wesnoth's projectiles and halos (tools/spellgen.py)
 const FX_ANIMS = 'spell-fx-anims';   // the same file, for its list of animations (the atlas keeps only its frames)
-const ICONS = 'spell-icons';            // the spells' icons (tools/spellgen.py): the blue button's
-const ICONS_INDEX = 'spell-icons-index';
 export const FX_DEPTH = 32;      // over the night's dark: magic gives its own light
 
 /** The spells' animations, made from fx.json's list. */
@@ -20,18 +18,14 @@ function fxAnims(scene) {
 export function forgetFx(scene) {
     for (const name of Object.keys(scene.cache.json.get(FX_ANIMS)?.anims || {})) scene.anims.remove(`${FX}-${name}`);
     if (scene.textures.exists(FX)) scene.textures.remove(FX);
-    if (scene.textures.exists(ICONS)) scene.textures.remove(ICONS);
     scene.cache.json.remove(FX_ANIMS);
-    scene.cache.json.remove(ICONS_INDEX);
 }
 
-/** The spells' effects and icons (tools/spellgen.py): what a fight needs to cast in. */
+/** The spells' effects (tools/spellgen.py): what a fight needs to cast in. */
 const SPELL_FILES = [{ type: 'atlas', key: FX, url: ['/spells/fx.png', '/spells/fx.json'] },
-    { type: 'json', key: FX_ANIMS, url: '/spells/fx.json' },
-    { type: 'spritesheet', key: ICONS, url: ['/spells/icons.png', { frameWidth: 64, frameHeight: 64 }] },
-    { type: 'json', key: ICONS_INDEX, url: '/spells/icons.json' }];
+    { type: 'json', key: FX_ANIMS, url: '/spells/fx.json' }];
 
-/** Load the spells' effects and icons (a fight out on the world: FieldDemons.js); forgetFx lets them go. */
+/** Load the spells' effects (a fight out on the world: FieldDemons.js); forgetFx lets them go. */
 export function loadSpellFx(scene) {
     return loadFiles(scene, SPELL_FILES).then(() => fxAnims(scene));
 }

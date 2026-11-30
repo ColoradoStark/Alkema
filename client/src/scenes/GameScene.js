@@ -598,13 +598,13 @@ export class GameScene extends Scene {
     }
 
     /**
-     * Fallen out on the world: you come to where you set out, and they forget you; fallen on the road past the Market
-     * Fields, on the bridge by Highmarket (`comeToFor`). Mended, wherever you fell (the user's, November 2026).
+     * Fallen out on the world: you come to below the last city you've reached on the road (`comeToFor`: Riverhold,
+     * Highmarket, Stonebridge), and they forget you. Mended, wherever you fell (the user's, November 2026).
      * Only falling mends you so: hit points still don't come back on their own.
      */
     comeTo() {
-        const near = comeToFor(this.zone?.id);
-        const at = near ? { x: near.x, y: near.y - FEET } : { x: WORLD.spawn.x, y: WORLD.spawn.y - FEET };
+        const city = comeToFor(this.flags);
+        const at = { x: city.x, y: city.y - FEET };
         // Gone into a place as you fell (the user's: into Dunmere, and put back at the world's start inside its map,
         // nowhere to be seen): you come to there instead
         const away = () => this.town || this._changingRoom;

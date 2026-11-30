@@ -54,6 +54,9 @@ export class ElvenGlow {
             if (carrying.length || spots.length) this._load();
             return;
         }
+        // (its picture in, its animation made only once both are: a star thrown before then has no frame, and the game
+        // froze for good, the user's, November 2026, in the wood by Riverhold)
+        if (!this.scene.anims.exists(ANIM)) return;
         for (const [id, em] of this.lit) if (!carrying.some(p => p.id === id) && !spots.some(s => s.id === id)) {
             em.destroy();
             this.lit.delete(id);

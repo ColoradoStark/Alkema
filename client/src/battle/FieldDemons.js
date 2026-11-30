@@ -31,7 +31,7 @@ import { Ship } from '../world/Ship.js';
 import { audio } from '../audio/audio.js';
 import { Heeds } from './Heeds.js';
 import { short } from '../upgrades/Upgrades.js';
-import { ZONES, ORDER, GOLD_SHARE, packEssence, strengthFor, cleared, REGROW_MS } from './zones.js';
+import { ZONES, ORDER, GOLD_SHARE, packEssence, strengthFor, cleared, REGROW_MS, comeToFor } from './zones.js';
 export { ZONES, packEssence, strengthFor };         // (how hard each zone is: zones.js)
 
 const FEET = Ship.BELOW_HERO;
@@ -2052,18 +2052,21 @@ export class FieldDemons {
      * A zone's packs come back (docs/zones/loop.md): once every one of them has fallen once, a pack felled comes back
      * REGROW_MS after, you away from it (out of sight of its post), on the step it was given, to be fought again for
      * what it pays (the user's, November 2026: grind a little for the boss); till then what you beat stays beaten (the
-     * user's: back to the healer between fights loses nothing). Looked at once a second.
+     * user's: back to the healer between fights loses nothing). Looked at once a second. None comes back in sight of
+     * where you come to fallen (`comeToFor`: Highmarket's door has a post three tiles off), so you never come to in a fight.
      */
     _regrow(feet) {
         const now = this.scene.time.now;
         if (now - (this._regrowT ?? -Infinity) < 1000 || this._arena) return;      // (none in a boss's fight: his ground's the whole clearing, its packs' places in it)
         this._regrowT = now;
+        const city = comeToFor(this.scene.flags);
         for (const fam of this._up) {
             if (!ZONES[fam] || this._coming.has(fam) || !this._allFell(fam)) continue;
             PACKS.forEach((pack, k) => {
                 if (pack.family !== fam || pack.lair || pack.guard || !this.fellAt.has(k) || now - this.fellAt.get(k) < REGROW_MS) return;
                 const places = PLACES.filter(p => p.pack === k);
-                if (!places.every(p => this.slain.has(p.i)) || Math.hypot(pack.at[0] - feet.x, pack.at[1] - feet.y) < REGROW_AWAY) return;
+                if (!places.every(p => this.slain.has(p.i)) || Math.hypot(pack.at[0] - feet.x, pack.at[1] - feet.y) < REGROW_AWAY
+                    || Math.hypot(pack.at[0] - city.x, pack.at[1] - city.y) < REGROW_AWAY) return;
                 this.fellAt.delete(k);
                 for (const f of this.foes) if (f.pack === k && f.state === 'dead') f.foe.destroy();
                 this.foes = this.foes.filter(f => !(f.pack === k && f.state === 'dead'));

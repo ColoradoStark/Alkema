@@ -189,11 +189,11 @@ test.describe("The Saltmere Point's foes", () => {
         await page.waitForFunction(() => window.__PHASER_GAME.scene.getScene('GameScene').fieldDemons.bars, null, { timeout: 30000 });
         const shown = () => page.evaluate(() => window.__PHASER_GAME.scene.getScene('UIScene').bottomControls.spellFrame);
         const other = await page.evaluate(() => {
-            const gs = window.__PHASER_GAME.scene.getScene('GameScene'), book = gs.scene.get('UIScene').spellbook;
-            const rows = gs.cache.json.get('spell-icons-index').rows;
-            const id = book.list.map(s => s.id).find(id => id !== book.equipped && rows[id] !== undefined);
-            book._equipped = id;            // (as Equip's Magic tab does, the fight held meanwhile)
-            return rows[id];
+            const book = window.__PHASER_GAME.scene.getScene('UIScene').spellbook;
+            const i = book.list.findIndex(s => s.id !== book.equipped && s.kind);
+            book.known[book.list[i].id] ||= 1;
+            book._equipped = book.list[i].id;            // (as Equip's Magic tab does, the fight held meanwhile)
+            return i * 4 + book.rankOf(book.list[i].id) - 1;      // (its rank's painting, the Magic tab's)
         });
         await expect.poll(shown, { timeout: 3000 }).toBe(other);
     });
@@ -878,6 +878,38 @@ test.describe('Falling out on the world', () => {
         const bars = await page.evaluate(() => { const ui = window.__PHASER_GAME.scene.getScene('UIScene'); return { hp: ui.hp.now, mp: ui.mp.now, max: ui.mp.max, fight: ui.scene.get('GameScene').fieldDemons.engaged }; });
         expect(bars.hp).toBe(1);
         expect(bars.mp, JSON.stringify(bars)).toBeGreaterThan(0);
+    });
+
+    test("fallen once the Market Fields are cleared, you come to below Highmarket, the last city on the road you've reached (the user's, 30 November 2026), and no pack's there", async ({ page }) => {
+        test.setTimeout(120000);
+        await enterWorld(page, '/', 'z28');
+        const town = await page.evaluate(() => {
+            const gs = window.__PHASER_GAME.scene.getScene('GameScene');
+            gs.flags['cleared-z35'] = gs.flags['cleared-z28'] = true;
+            return import('/src/world/places.js').then(m => m.WORLD.places.find(p => p.name === 'Highmarket'));
+        });
+        await standAt(page, POINT.x, POINT.y);
+        await page.evaluate(() => {
+            const fd = window.__PHASER_GAME.scene.getScene('GameScene').fieldDemons, hp = window.__PHASER_GAME.scene.getScene('UIScene').hp;
+            fd._hurt(fd.you, hp.max * 10, { x: 0, y: 0 });
+        });
+        await page.waitForFunction(() => !window.__PHASER_GAME.scene.getScene('GameScene')._fallenInField, null, { timeout: 10000 });
+        const at = await page.evaluate(() => { const gs = window.__PHASER_GAME.scene.getScene('GameScene'), me = gs.localPlayer.sprite, hp = gs.scene.get('UIScene').hp; return { x: me.x, y: me.y + 23, full: hp.now === hp.max }; });
+        expect(Math.hypot(at.x - town.x, at.y - town.y), JSON.stringify(at)).toBeLessThan(48);
+        expect(at.full).toBe(true);
+        // Its packs come (the zone cleared, they fight only if you come near): every one of them felled and come back
+        // again, none by where you came to
+        await page.waitForFunction(() => window.__PHASER_GAME.scene.getScene('GameScene').fieldDemons.foes.some(f => f.family === 'z28'), null, { timeout: 30000 });
+        const near = await page.evaluate(async ([x, y]) => {
+            const fd = window.__PHASER_GAME.scene.getScene('GameScene').fieldDemons, { PLACES } = await import('/src/battle/FieldDemons.js');
+            for (const p of PLACES) if (p.family === 'z28' && !p.lair) { fd.fell.add(p.i); fd.slain.add(p.i); fd.fellAt.set(p.pack, -1e9); }
+            for (const f of fd.foes) if (f.family === 'z28' && !f.spec.boss) { f.state = 'dead'; f.hp = 0; }
+            fd._regrowT = -Infinity;
+            fd._regrow({ x: 0, y: 0 });        // (you far off: only where you come to holds them back)
+            return fd.foes.filter(f => f.family === 'z28' && f.hp > 0).map(f => Math.round(Math.hypot(f.foe.x - x, f.foe.y - y) / 32));
+        }, [town.x, town.y]);
+        expect(near.length, 'packs came back').toBeGreaterThan(0);
+        expect(Math.min(...near), 'none in reach of where you came to (the road\'s reach, 7 tiles, the furthest)').toBeGreaterThan(9);
     });
 
     test("fallen as you go into a place, you're there, standing, at full health (the user's: they went into Dunmere as a blow felled them, and were nowhere: put back at the world's start inside the castle's map)", async ({ page }) => {
@@ -1763,6 +1795,24 @@ test.describe("The wood's heart (the user's: past the guards a death run, its pa
         await page.evaluate(() => window.__PHASER_GAME.scene.getScene('UIScene').inventory.unequip('weapon'));
         await expect.poll(() => page.evaluate(() => window.__PHASER_GAME.textures.exists('elven-glow') || window.__PHASER_GAME.textures.exists('elven-cast')), { timeout: 30000 }).toBe(false);
         expect(await page.evaluate(() => window.__PHASER_GAME.scene.getScene('GameScene').elvenGlow.lit.size)).toBe(0);
+    });
+
+    test("the column over the chest waits for its stars' pictures to be in (the user's, November 2026: the game froze in the wood by Riverhold, a star thrown before its animation was made)", async ({ page }) => {
+        test.setTimeout(120000);
+        const errors = [];
+        page.on('pageerror', e => errors.push(e.message));
+        // (the glow's second picture slow to come: the first is in, the animation made only once both are)
+        await page.route('**/fx/elven-cast.png', async (route) => { await new Promise(r => setTimeout(r, 5000)); await route.continue(); });
+        await enterWorld(page, '/', 'none');
+        const chest = await page.evaluate(() => import('/src/battle/Bands.js').then(m => m.HEART_CHEST));
+        await standAt(page, chest[0] + 40, chest[1] + 40);
+        await expect.poll(() => page.evaluate(() => window.__PHASER_GAME.textures.exists('elven-glow')), { timeout: 30000 }).toBe(true);
+        expect(await page.evaluate(() => window.__PHASER_GAME.textures.exists('elven-cast')), 'the second picture still coming').toBe(false);
+        await page.waitForTimeout(1500);
+        expect(errors).toEqual([]);
+        // ...and once it's in, the column rises
+        await expect.poll(() => page.evaluate(() => [...window.__PHASER_GAME.scene.getScene('GameScene').elvenGlow.lit.values()].some(em => em.getAliveParticleCount() > 0)), { timeout: 20000 }).toBe(true);
+        expect(errors).toEqual([]);
     });
 
     test("zzlook", async ({ page }) => {

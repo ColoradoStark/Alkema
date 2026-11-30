@@ -17,8 +17,7 @@ import { Spellbook } from '../magic/Spellbook.js';
 import { Upgrades, lifeAfter, lifeAtStart } from '../upgrades/Upgrades.js';
 
 const MP_BACK_MS = 6000;      // out of a fight, a magic point comes back this often (hit points come back only at a healer, the user's)
-const BUTTON_ICONS = 'button-icons';        // the spells' icons, for a moment, to paint the blue button (tools/spellgen.py)
-const BUTTON_INDEX = 'button-icons-index';
+const BUTTON_TIERS = 'button-tiers';        // the class's spells' tier paintings, for a moment, to paint the blue button (tools/spellgen.py)
 const TOO_POOR = ["You haven't the gold, I'm afraid. Come back when you have it."];
 import { account } from '../account/account.js';
 import { EXPLORE } from '../explore.js';
@@ -427,8 +426,10 @@ export class UIScene extends Scene {
             this.bottomControls.showWeapon(weapon);
         }
         // The blue button shows the spell you equipped, everywhere (the user's, November 2026: in town it was still the
-        // old scroll, the spell shown only with foes near)
-        const spell = this.spellbook?.equipped ?? null;
+        // old scroll, the spell shown only with foes near), in the painting of its rank (the user's, November 2026: a
+        // cleric's Heal looked the same at every rank)
+        const book = this.spellbook, id = book?.equipped ?? null;
+        const spell = id == null ? null : `${id}:${book.rankOf(id)}`;
         if (this.bottomControls && spell !== this._spellShown) {
             this._spellShown = spell;
             this._showSpell();
@@ -562,25 +563,23 @@ export class UIScene extends Scene {
     }
 
     /**
-     * Paint the equipped spell on the blue button. Drawn from the fight's icons if they're loaded, else from a copy
-     * loaded for the moment and let go once it's painted (the button keeps only its own round painting).
+     * Paint the equipped spell on the blue button, in its rank's painting (the Magic tab's tiers: a row a spell of the
+     * class's /spells/tiers-<class>.png, a column a rank), from a copy loaded for the moment and let go once it's
+     * painted (the button keeps only its own round painting).
      */
     _showSpell() {
-        const draw = (key, index) => {
-            const row = this.cache.json.get(index)?.rows?.[this._spellShown];
-            this.bottomControls.showSpell(row !== undefined ? key : null, row);
-        };
+        const book = this.spellbook;
         if (this._spellShown == null) return this.bottomControls.showSpell(null);
-        if (this.textures.exists('spell-icons') && this.cache.json.exists('spell-icons-index')) return draw('spell-icons', 'spell-icons-index');
         if (this._iconsLoading) return;         // (it paints whatever's equipped once it's in)
         this._iconsLoading = true;
-        this.load.spritesheet(BUTTON_ICONS, '/spells/icons.png', { frameWidth: 64, frameHeight: 64 });
-        if (!this.cache.json.exists(BUTTON_INDEX)) this.load.json(BUTTON_INDEX, '/spells/icons.json');
+        this.load.spritesheet(BUTTON_TIERS, `/spells/tiers-${book.heroClass}.png`, { frameWidth: 64, frameHeight: 64 });
         this.load.once('complete', () => {
             this._iconsLoading = false;
-            if (!this.sys.isActive() || !this.textures.exists(BUTTON_ICONS)) return;
-            draw(BUTTON_ICONS, BUTTON_INDEX);
-            this.textures.remove(BUTTON_ICONS);
+            if (!this.sys.isActive() || !this.textures.exists(BUTTON_TIERS)) return;
+            const id = book.equipped, row = book.list.findIndex(s => s.id === id), rank = book.rankOf(id);
+            this.bottomControls.showSpell(row >= 0 && rank ? BUTTON_TIERS : null, row * 4 + Math.min(rank, 3) - 1);
+            this._spellShown = id == null ? null : `${id}:${rank}`;     // (what's painted: changed meanwhile, it's painted again)
+            this.textures.remove(BUTTON_TIERS);
         });
         this.load.start();
     }

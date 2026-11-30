@@ -1,6 +1,6 @@
 // How hard the overworld's foes are, by zone (FieldDemons.js fights them): plain numbers, nothing drawn, so the
 // balance can be tested without a browser (tests/unit/zones.test.js).
-import MARKET from './market.json';
+import { WORLD } from '../world/places.js';
 
 /**
  * How hard each zone is (docs/WORLD.md: by how remote it is and how hostile its climate): its packs are a climb, each
@@ -85,14 +85,15 @@ export function cleared(fam, flags) {
 export const REGROW_MS = 90000;
 
 /**
- * Where you come to, fallen in a zone (`GameScene.comeTo`, mended wherever you fell): past the Market Fields, on the
- * bridge by Highmarket (the user's, November 2026: put all the way back at Riverhold from the ogres); null elsewhere,
- * where you set out.
+ * Where you come to, fallen (`GameScene.comeTo`, mended wherever you fell): below the last city you've reached on the
+ * road, where you stand coming out of it (the user's, 30 November 2026: Riverhold at first, then Highmarket, then
+ * Stonebridge, the further you get). A city is reached once the boss at its door has fallen (`after`).
  */
-const COME_TO = { 20: MARKET.bridge, 19: MARKET.bridge, 25: MARKET.bridge };
-export function comeToFor(zoneId) {
-    const at = COME_TO[zoneId];
-    return at ? { x: at[0], y: at[1] } : null;
+const CITIES = [['Riverhold', null], ['Highmarket', 'z28'], ['Stonebridge', 'z19']];
+export function comeToFor(flags) {
+    const [name] = CITIES.findLast(([, after]) => !after || cleared(after, flags));
+    const city = WORLD.places.find(p => p.name === name);
+    return { x: city.x, y: city.y };
 }
 
 /** A felled foe's gold, a share of its essence (what pays a healer, shops, chests). */
