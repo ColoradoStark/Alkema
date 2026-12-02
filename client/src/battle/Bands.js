@@ -12,6 +12,7 @@ import HEART from './heart.json';
 import MARKET from './market.json';
 import ROAD from './road.json';
 import WARDENS from './wardens.json';
+import ROUTE from './route.json';
 import { BOSS_STEP, ORDER, EDGE } from './zones.js';
 
 // A unit's Wesnoth level: how many of its zone's hero's blows it takes, and how much of their hit points its blow
@@ -158,21 +159,11 @@ export const BAND_KINDS = {
 // strong come up, warn you off, and pushing on, kill you; the region's own foes, no boss, everywhere): at each zone's
 // way in a group of its own people, one of each of its kinds, as they are but as quick as a guard (`wardenOf`), there
 // till the zone before it is cleared; each with its zone's warning, saying who to beat first (`WARDEN_WORDS`)
-export const ZONE_WARDENS = {
-    z28: ['fencer', 'horseman', 'cavalryman'],
-    z20: ['youngogre', 'ogre', 'greatogre'],
-    z19: ['heavyinfantry', 'shocktrooper', 'ironmauler'],
-    z25: ['delinquent', 'thief', 'thug'],
-};
+export const ZONE_WARDENS = Object.fromEntries(ROUTE.zones.filter(z => z.wardens).map(z => [`z${z.zone}`, z.wardens]));
 const WARDEN_NAMES = { fencer: 'A Fencer', horseman: 'A Horseman', cavalryman: 'A Cavalryman', youngogre: 'A Young Ogre', ogre: 'An Ogre',
     greatogre: 'A Great Ogre', heavyinfantry: 'A Heavy Infantryman', shocktrooper: 'A Shock Trooper', ironmauler: 'An Iron Mauler',
     delinquent: 'A Delinquent', thief: 'A Thief', thug: 'A Thug' };
-const WARDEN_SAY = {
-    z28: 'blocks your way: "The Market Fields are no place for the unproven. Fell the Goblin Rouser on the Point first. Turn back."',
-    z20: 'blocks the way: "Little one not beat the knight. Go back. Beat Sir Aldous, then come."',
-    z19: 'blocks your way: "Grimhold\'s camp. Not while the Ancient Ogre stands, wanderer. Turn back."',
-    z25: 'blocks your way: "The heath\'s ours. Beat the Master Infantryman first, if you can. Turn back."',
-};
+const WARDEN_SAY = Object.fromEntries(ROUTE.zones.filter(z => z.warns).map(z => [`z${z.zone}`, z.warns]));
 export const wardenOf = (kind) => `${kind}warden`;
 export const WARDEN_WORDS = {};
 for (const [zone, kinds] of Object.entries(ZONE_WARDENS)) for (const kind of kinds) {
@@ -186,120 +177,30 @@ export const BAND_HURTS = Object.fromEntries(Object.entries(BAND_KINDS).map(([k,
 export const BAND_PAY = Object.fromEntries(Object.entries(BAND_KINDS).map(([k, s]) => [k, s.boss ? 4 : 0.25 + 0.2 * s.level]));
 
 /**
- * Each zone's packs, its climb, first to last: where each stands (feet, px) and who's in it. The Point's from where the
- * river road comes in (Riverhold's watch keeps the road itself) south to its tip, L0 first, the Rouser's band last
- * (worked out from the world map's walking layer: open grass, eight tiles apart), and the Rouser himself beyond them,
- * a boss's ground (`lair`: he waits, not to be struck, till every pack before him is beaten).
+ * Each zone's packs, its climb, first to last: where each stands (feet, px) and who's in it, and its boss beyond them
+ * on his own ground (`lair`: he waits, not to be struck, till every pack before him is beaten), his fight's ground
+ * `arena` ([x0, y0, x1, y1], his zone's ground within it). Who's in each and who leads them are the route's
+ * (route.json, docs/zones/loop.md); where they stand, its `layout`:
+ * - `fixed`, written in the route: the Point's, worked out by hand from the world map's walking layer (open grass,
+ *   eight tiles apart), from where the river road comes in south to its tip; the Rouser's ground the Point's clearing
+ *   (the user's), walled off by the shore's corridor east and the wood's curve, the river road north shut off by a
+ *   straight line from the wood's low point to the river (`arenaCut`).
+ * - `market`, tools/zonegen.py's market() (market.json): up the river road and about the bridge by Highmarket,
+ *   blocking the way, nearest the way in first; the knight at the bridge's near end, his ground the field about it.
+ * - `road`, tools/zonegen.py's road() (road.json): a few along the zone's way in, the rest packed before its way on,
+ *   its boss there, his ground a box about him (the user's, November 2026: hordes in the way of where you're going).
+ * `openOnly`: his ground is his zone's open ground, not the wood in it (the elves').
  */
-export const BANDS = {
-    z35: [
-        { at: [6328, 12904], band: ['rat', 'rat', 'rat'] },
-        { at: [6536, 12712], band: ['ruffian', 'ruffian', 'woodsman'] },
-        { at: [6328, 13160], band: ['spearman', 'spearman', 'spearman', 'rat'] },
-        { at: [6584, 12968], band: ['footpad', 'ruffian', 'poacher', 'footpad'] },
-        { at: [6584, 13224], band: ['impaler', 'spearman', 'spearman', 'impaler'] },
-        { at: [6424, 13432], band: ['footpad', 'poacher', 'poacher', 'footpad', 'ruffian'] },
-        { at: [6712, 13448], band: ['impaler', 'impaler', 'spearman', 'spearman', 'poacher'] },
-        // the Rouser, on his own ground at the Point's tip: a step with his band's, waiting till the rest are beaten (`lair`)
-        // (his fight's ground the Point's clearing, the user's: walled off by the shore's corridor east and the wood's
-        // curve, his zone's ground within [x0, y0, x1, y1]; the river road north shut off altogether by a straight line
-        // from the wood's low point to the river, the user's: `arenaCut` isn't his)
-        { at: [6450, 13580], band: ['rouser'], step: BOSS_STEP.z35, lair: true, arena: [6100, 12570, 6840, 13720], arenaCut: [6100, 12500, 6306, 12736] },
-    ],
-};
-
-// The Market Fields' packs: where tools/zonegen.py says (market.json: up the river road and about the bridge by
-// Highmarket, the land route to Stonebridge, blocking the way; nearest the way in first), more of them and more in each
-// up its climb: 62 foes, twice the Point's and more (the user's); its knight at the bridge's near end once they're
-// beaten, his fight's ground a box about it taking in the bridge
-const MARKET_BANDS = [
-    ['fencer', 'fencer', 'fencer'],
-    ['cavalryman', 'fencer', 'fencer'],
-    ['horseman', 'fencer', 'fencer', 'fencer'],
-    ['cavalryman', 'cavalryman', 'fencer', 'fencer'],
-    ['horseman', 'horseman', 'fencer', 'fencer'],
-    ['cavalryman', 'horseman', 'fencer', 'fencer', 'fencer'],
-    ['fencer', 'fencer', 'fencer', 'fencer', 'cavalryman'],
-    ['horseman', 'cavalryman', 'cavalryman', 'fencer'],
-    ['horseman', 'horseman', 'cavalryman', 'fencer', 'fencer'],
-    ['cavalryman', 'cavalryman', 'cavalryman', 'fencer', 'fencer'],
-    ['horseman', 'horseman', 'horseman', 'fencer'],
-    ['cavalryman', 'cavalryman', 'horseman', 'fencer', 'fencer'],
-    ['horseman', 'horseman', 'cavalryman', 'cavalryman', 'fencer'],
-    ['horseman', 'horseman', 'cavalryman', 'cavalryman', 'fencer', 'fencer'],
-];
-BANDS.z28 = [
-    ...MARKET.packs.map((p, k) => ({ at: p.at, band: MARKET_BANDS[k] })),
-    { at: MARKET.lair, band: ['knight'], step: BOSS_STEP.z28, lair: true, arena: MARKET.arena, openOnly: true },
-];
-
-// The road on to Stonebridge (the user's, November 2026): where tools/zonegen.py says (road.json: each zone's first
-// packs along its way in, the rest packed before its way on, its boss there, his ground a box about him), more in each
-// up its climb.
-// The Riverlands (zone 20): over the bridge by Highmarket, ogres, young, grown and great; the Ancient Ogre at the way into the
-// Meadowlands. The Meadowlands (19): Grimhold's army, its Master Infantryman at the bridge into Stonebridge
-const RIVERLANDS_BANDS = [
-    ['youngogre', 'youngogre'],
-    ['youngogre', 'youngogre', 'youngogre'],
-    ['ogre', 'youngogre'],
-    ['youngogre', 'youngogre', 'youngogre', 'youngogre'],
-    ['ogre', 'youngogre', 'youngogre'],
-    ['ogre', 'ogre'],
-    ['greatogre', 'youngogre', 'youngogre'],
-    ['ogre', 'ogre', 'youngogre'],
-    ['greatogre', 'ogre', 'youngogre'],
-    ['ogre', 'ogre', 'ogre'],
-    ['greatogre', 'ogre', 'youngogre', 'youngogre'],
-    ['greatogre', 'greatogre', 'ogre'],
-    ['greatogre', 'ogre', 'ogre', 'youngogre'],
-    ['greatogre', 'greatogre', 'ogre', 'ogre'],
-    ['greatogre', 'greatogre', 'greatogre', 'ogre'],
-    ['greatogre', 'greatogre', 'greatogre', 'ogre', 'ogre'],
-];
-const MEADOWLANDS_BANDS = [
-    ['heavyinfantry', 'heavyinfantry'],
-    ['heavyinfantry', 'heavyinfantry', 'heavyinfantry'],
-    ['shocktrooper', 'heavyinfantry'],
-    ['shocktrooper', 'heavyinfantry', 'heavyinfantry'],
-    ['heavyinfantry', 'heavyinfantry', 'heavyinfantry', 'heavyinfantry'],
-    ['shocktrooper', 'shocktrooper', 'heavyinfantry'],
-    ['shocktrooper', 'shocktrooper', 'heavyinfantry', 'heavyinfantry'],
-    ['ironmauler', 'heavyinfantry', 'heavyinfantry'],
-    ['shocktrooper', 'shocktrooper', 'shocktrooper'],
-    ['ironmauler', 'shocktrooper', 'heavyinfantry'],
-    ['shocktrooper', 'shocktrooper', 'shocktrooper', 'heavyinfantry', 'heavyinfantry'],
-    ['ironmauler', 'shocktrooper', 'shocktrooper'],
-    ['ironmauler', 'ironmauler', 'heavyinfantry'],
-    ['ironmauler', 'shocktrooper', 'shocktrooper', 'heavyinfantry', 'heavyinfantry'],
-    ['ironmauler', 'ironmauler', 'shocktrooper'],
-    ['ironmauler', 'ironmauler', 'shocktrooper', 'shocktrooper'],
-    ['ironmauler', 'ironmauler', 'ironmauler', 'shocktrooper'],
-    ['ironmauler', 'ironmauler', 'ironmauler', 'shocktrooper', 'shocktrooper', 'heavyinfantry'],
-];
-const HEATH_BANDS = [
-    ['delinquent', 'delinquent'],
-    ['delinquent', 'delinquent', 'delinquent'],
-    ['thief', 'delinquent'],
-    ['thief', 'delinquent', 'delinquent'],
-    ['thug', 'delinquent'],
-    ['thief', 'thief', 'delinquent'],
-    ['thug', 'thief', 'delinquent'],
-    ['thief', 'thief', 'thief'],
-    ['thug', 'thug', 'delinquent'],
-    ['thug', 'thief', 'thief', 'delinquent'],
-    ['thief', 'thief', 'thief', 'delinquent', 'delinquent'],
-    ['thug', 'thug', 'thief'],
-    ['thug', 'thug', 'thief', 'thief'],
-    ['thug', 'thug', 'thug', 'thief'],
-    ['thug', 'thug', 'thief', 'thief', 'thief'],
-    ['thug', 'thug', 'thug', 'thief', 'thief'],
-];
-// Every road zone alike (docs/zones/loop.md): its packs where zonegen.py puts them, its boss at its way on
-for (const [zone, bands, boss] of [['z20', RIVERLANDS_BANDS, 'ancientogre'], ['z19', MEADOWLANDS_BANDS, 'masterinfantryman'], ['z25', HEATH_BANDS, 'bandit']]) {
-    const road = ROAD[zone];
+export const BANDS = {};
+const PLACED = { fixed: (z) => ({ packs: z.layout.at.map(at => ({ at })), lair: z.layout.lair, arena: z.layout.arena }), market: () => MARKET, road: (z) => ROAD[`z${z.zone}`] };
+for (const z of ROUTE.zones) {
+    const zone = `z${z.zone}`, placed = PLACED[z.layout.kind](z);
     BANDS[zone] = [
-        ...road.packs.map((p, k) => ({ at: p.at, band: bands[k] })),
-        { at: road.lair, band: [boss], step: BOSS_STEP[zone], lair: true, arena: road.arena, openOnly: true },
+        ...placed.packs.map((p, k) => ({ at: p.at, band: z.packs[k] })),
+        {
+            at: placed.lair, band: [z.boss], step: BOSS_STEP[zone], lair: true, arena: placed.arena,
+            ...(z.layout.arenaCut && { arenaCut: z.layout.arenaCut }), ...(z.layout.openOnly && { openOnly: true }),
+        },
     ];
 }
 

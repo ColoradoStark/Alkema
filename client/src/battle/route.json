@@ -1,0 +1,133 @@
+{
+  "start": "Riverhold",
+  "zones": [
+    {
+      "zone": 35,
+      "quest": "Clear the Saltmere Point: fell the Goblin Rouser",
+      "boss": "rouser",
+      "bossStep": 6,
+      "packs": [
+        ["rat", "rat", "rat"],
+        ["ruffian", "ruffian", "woodsman"],
+        ["spearman", "spearman", "spearman", "rat"],
+        ["footpad", "ruffian", "poacher", "footpad"],
+        ["impaler", "spearman", "spearman", "impaler"],
+        ["footpad", "poacher", "poacher", "footpad", "ruffian"],
+        ["impaler", "impaler", "spearman", "spearman", "poacher"]
+      ],
+      "layout": {"kind": "fixed", "at": [[6328, 12904], [6536, 12712], [6328, 13160], [6584, 12968], [6584, 13224], [6424, 13432], [6712, 13448]], "lair": [6450, 13580], "arena": [6100, 12570, 6840, 13720], "arenaCut": [6100, 12500, 6306, 12736]}
+    },
+    {
+      "zone": 28,
+      "quest": "Up the river road: fell Sir Aldous at the Market Fields",
+      "boss": "knight",
+      "bossStep": 16,
+      "packs": [
+        ["fencer", "fencer", "fencer"],
+        ["cavalryman", "fencer", "fencer"],
+        ["horseman", "fencer", "fencer", "fencer"],
+        ["cavalryman", "cavalryman", "fencer", "fencer"],
+        ["horseman", "horseman", "fencer", "fencer"],
+        ["cavalryman", "horseman", "fencer", "fencer", "fencer"],
+        ["fencer", "fencer", "fencer", "fencer", "cavalryman"],
+        ["horseman", "cavalryman", "cavalryman", "fencer"],
+        ["horseman", "horseman", "cavalryman", "fencer", "fencer"],
+        ["cavalryman", "cavalryman", "cavalryman", "fencer", "fencer"],
+        ["horseman", "horseman", "horseman", "fencer"],
+        ["cavalryman", "cavalryman", "horseman", "fencer", "fencer"],
+        ["horseman", "horseman", "cavalryman", "cavalryman", "fencer"],
+        ["horseman", "horseman", "cavalryman", "cavalryman", "fencer", "fencer"]
+      ],
+      "layout": {"kind": "market", "openOnly": true},
+      "wardens": ["fencer", "horseman", "cavalryman"],
+      "warns": "blocks your way: \"The Market Fields are no place for the unproven. Fell the Goblin Rouser on the Point first. Turn back.\"",
+      "comeTo": "Highmarket"
+    },
+    {
+      "zone": 20,
+      "quest": "Over Highmarket's bridge: fell the Ancient Ogre",
+      "boss": "ancientogre",
+      "bossStep": 18,
+      "packs": [
+        ["youngogre", "youngogre"],
+        ["youngogre", "youngogre", "youngogre"],
+        ["ogre", "youngogre"],
+        ["youngogre", "youngogre", "youngogre", "youngogre"],
+        ["ogre", "youngogre", "youngogre"],
+        ["ogre", "ogre"],
+        ["greatogre", "youngogre", "youngogre"],
+        ["ogre", "ogre", "youngogre"],
+        ["greatogre", "ogre", "youngogre"],
+        ["ogre", "ogre", "ogre"],
+        ["greatogre", "ogre", "youngogre", "youngogre"],
+        ["greatogre", "greatogre", "ogre"],
+        ["greatogre", "ogre", "ogre", "youngogre"],
+        ["greatogre", "greatogre", "ogre", "ogre"],
+        ["greatogre", "greatogre", "greatogre", "ogre"],
+        ["greatogre", "greatogre", "greatogre", "ogre", "ogre"]
+      ],
+      "layout": {"kind": "road", "openOnly": true, "toward": "Stonebridge", "front": 1},
+      "wardens": ["youngogre", "ogre", "greatogre"],
+      "warns": "blocks the way: \"Little one not beat the knight. Go back. Beat Sir Aldous, then come.\""
+    },
+    {
+      "zone": 19,
+      "quest": "Through the Meadowlands: fell the Master Infantryman",
+      "boss": "masterinfantryman",
+      "bossStep": 20,
+      "packs": [
+        ["heavyinfantry", "heavyinfantry"],
+        ["heavyinfantry", "heavyinfantry", "heavyinfantry"],
+        ["shocktrooper", "heavyinfantry"],
+        ["shocktrooper", "heavyinfantry", "heavyinfantry"],
+        ["heavyinfantry", "heavyinfantry", "heavyinfantry", "heavyinfantry"],
+        ["shocktrooper", "shocktrooper", "heavyinfantry"],
+        ["shocktrooper", "shocktrooper", "heavyinfantry", "heavyinfantry"],
+        ["ironmauler", "heavyinfantry", "heavyinfantry"],
+        ["shocktrooper", "shocktrooper", "shocktrooper"],
+        ["ironmauler", "shocktrooper", "heavyinfantry"],
+        ["shocktrooper", "shocktrooper", "shocktrooper", "heavyinfantry", "heavyinfantry"],
+        ["ironmauler", "shocktrooper", "shocktrooper"],
+        ["ironmauler", "ironmauler", "heavyinfantry"],
+        ["ironmauler", "shocktrooper", "shocktrooper", "heavyinfantry", "heavyinfantry"],
+        ["ironmauler", "ironmauler", "shocktrooper"],
+        ["ironmauler", "ironmauler", "shocktrooper", "shocktrooper"],
+        ["ironmauler", "ironmauler", "ironmauler", "shocktrooper"],
+        ["ironmauler", "ironmauler", "ironmauler", "shocktrooper", "shocktrooper", "heavyinfantry"]
+      ],
+      "layout": {"kind": "road", "openOnly": true, "toward": "Stonebridge", "front": 6},
+      "wardens": ["heavyinfantry", "shocktrooper", "ironmauler"],
+      "warns": "blocks your way: \"Grimhold's camp. Not while the Ancient Ogre stands, wanderer. Turn back.\"",
+      "comeTo": "Stonebridge",
+      "reach": {"place": "Stonebridge", "radius": 140, "text": "Cross the bridge into Stonebridge"}
+    },
+    {
+      "zone": 25,
+      "quest": "Over Stonebridge Heath: fell the Bandit",
+      "boss": "bandit",
+      "bossStep": 18,
+      "packs": [
+        ["delinquent", "delinquent"],
+        ["delinquent", "delinquent", "delinquent"],
+        ["thief", "delinquent"],
+        ["thief", "delinquent", "delinquent"],
+        ["thug", "delinquent"],
+        ["thief", "thief", "delinquent"],
+        ["thug", "thief", "delinquent"],
+        ["thief", "thief", "thief"],
+        ["thug", "thug", "delinquent"],
+        ["thug", "thief", "thief", "delinquent"],
+        ["thief", "thief", "thief", "delinquent", "delinquent"],
+        ["thug", "thug", "thief"],
+        ["thug", "thug", "thief", "thief"],
+        ["thug", "thug", "thug", "thief"],
+        ["thug", "thug", "thief", "thief", "thief"],
+        ["thug", "thug", "thug", "thief", "thief"]
+      ],
+      "layout": {"kind": "road", "openOnly": true, "toward": null, "front": 2},
+      "wardens": ["delinquent", "thief", "thug"],
+      "warns": "blocks your way: \"The heath's ours. Beat the Master Infantryman first, if you can. Turn back.\"",
+      "on": 24
+    }
+  ]
+}

@@ -3,8 +3,8 @@
 // class, about ten buys up the whole road (the user's: sixty in a couple of waves, then seventeen, were too many), and
 // spent to the last doesn't put the weakest hero a pack ahead; no new hero skips a pack's upgrades for long.
 import { describe, test, expect } from 'vitest';
-import { WORLD } from '../../src/world/places.js';
-import { ZONES, ORDER, packEssence, strengthFor, tooStrong, BOSS_STEP, cleared, comeToFor, EDGE } from '../../src/battle/zones.js';
+import ROUTE from '../../src/battle/route.json';
+import { ZONES, ORDER, packEssence, strengthFor, tooStrong, BOSS_STEP, cleared, EDGE } from '../../src/battle/zones.js';
 import { Upgrades } from '../../src/upgrades/Upgrades.js';
 import { account } from '../../src/account/account.js';
 
@@ -134,14 +134,15 @@ describe('The Market Fields, the next zone north of Riverhold', () => {
     });
 });
 
-const ROAD = [['z35', 7], ['z28', 14], ['z20', 16], ['z19', 18], ['z25', 16]];      // each zone and its packs (field.spec.js checks them)
+const ROAD = ROUTE.zones.map(z => [`z${z.zone}`, z.packs.length]);      // each zone on the road and its packs (route.json; field.spec.js checks them)
+const SPLIT_ZONES = ROUTE.zones.filter(z => z.layout.kind === 'road').map(z => `z${z.zone}`);      // (the road's zones made split alike: zones.js onFrom)
 /** A new hero up the whole road: each zone's packs in turn, then rounds of its top two till they're as strong as its boss, then him. */
 function walk(a, h) {
     const { u, inventory, strength } = fresh(a, h);
     const short = [], rounds = {}, feel = [];
     for (const [zone, packs] of ROAD) {
         for (let step = 0; step < packs; step++) {
-            if (zone !== 'z35' && strength() < FAIR * strengthFor(zone, step)) short.push(`${a}/${h} short for ${zone} pack ${step + 1} (${(strength() / strengthFor(zone, step)).toFixed(2)})`);
+            if (zone !== ORDER[0] && strength() < FAIR * strengthFor(zone, step)) short.push(`${a}/${h} short for ${zone} pack ${step + 1} (${(strength() / strengthFor(zone, step)).toFixed(2)})`);
             const s = u.apply(BASE(a, h)), Z = ZONES[zone];
             // (your blows to fell one, and its blows to fell you, against what its zone's made for)
             feel.push({ at: `${a}/${h} ${zone} pack ${step + 1}`, fell: Z.attack * Z.climb.hp ** step / s.attack, fall: s.hp.max / (Z.hp * Z.climb.hurt ** step), zone, spell: s.spell / s.attack });
@@ -149,7 +150,7 @@ function walk(a, h) {
             while (u.buy(u.current.id).ok);
         }
         let n = 0;
-        while (zone !== 'z35' && strength() < strengthFor(zone, BOSS_STEP[zone]) && n < 10) {
+        while (zone !== ORDER[0] && strength() < strengthFor(zone, BOSS_STEP[zone]) && n < 10) {
             inventory.essence += packEssence(zone, packs - 1) + packEssence(zone, packs - 2);
             while (u.buy(u.current.id).ok);
             n++;
@@ -164,7 +165,6 @@ function walk(a, h) {
 
 describe('The road on to Stonebridge: the Riverlands (20) and the Meadowlands (19), after the Market Fields', () => {
     test("every zone in the loop's order takes up where the one before's boss leaves off, so the next is too strong till you've grown (docs/zones/loop.md: nothing bars a zone but its foes)", () => {
-        expect(ORDER).toEqual(['z35', 'z28', 'z20', 'z19', 'z25']);
         for (let k = 1; k < ORDER.length; k++) {
             const [was, is] = [ORDER[k - 1], ORDER[k]];
             expect(strengthFor(is, 0) / strengthFor(was, BOSS_STEP[was] + 1), is).toBeCloseTo(1);
@@ -176,10 +176,10 @@ describe('The road on to Stonebridge: the Riverlands (20) and the Meadowlands (1
     test("a fight on the road stays a fight like the Point's (the user's, November 2026: an ogre took 50 to 100 blows and 20 or 30 of its own hardly hurt; the Point's and the Market Fields' felt right): in the Riverlands and the Meadowlands alike, the blows each hero takes to fell a foe and to fall stay within what the Point asked of that same hero", () => {
         const off = [];
         for (const [a, h] of HEROES) {
-            const feel = walk(a, h).feel, point = feel.filter(f => f.zone === 'z35');
+            const feel = walk(a, h).feel, point = feel.filter(f => f.zone === ORDER[0]);
             const span = k => [Math.min(...point.map(f => f[k])) / 1.6, Math.max(...point.map(f => f[k])) * 1.6];
             const [fellLo, fellHi] = span('fell'), [fallLo, fallHi] = span('fall');
-            for (const f of feel.filter(f => ['z20', 'z19', 'z25'].includes(f.zone)))
+            for (const f of feel.filter(f => SPLIT_ZONES.includes(f.zone)))
                 if (f.fell < fellLo || f.fell > fellHi || f.fall < fallLo || f.fall > fallHi)
                     off.push(`${f.at}: blows to fell x${f.fell.toFixed(2)} (Point ${fellLo.toFixed(2)}-${fellHi.toFixed(2)}), to fall x${f.fall.toFixed(2)} (Point ${fallLo.toFixed(2)}-${fallHi.toFixed(2)})`);
         }
@@ -189,7 +189,7 @@ describe('The road on to Stonebridge: the Riverlands (20) and the Meadowlands (1
     test('every new hero is at least half as strong as each pack in turn all the way to Stonebridge, spending what the last paid, and grinds a round or few for each boss', () => {
         const all = HEROES.map(([a, h]) => walk(a, h));
         expect(all.flatMap(r => r.short)).toEqual([]);
-        for (const zone of ['z20', 'z19', 'z25']) {
+        for (const zone of SPLIT_ZONES) {
             const n = all.map(r => r.rounds[zone]);
             expect(Math.min(...n), `${zone}: its boss a wall`).toBeGreaterThanOrEqual(1);
             expect(Math.max(...n), `${zone}: a little grinding, not a lot`).toBeLessThanOrEqual(4);
@@ -214,19 +214,4 @@ describe("The world's edge: the guards round the land not built yet and the wood
     });
 });
 
-describe('Where you come to', () => {
-    // (a city on the world: where you stand below its icon, as you do coming out of it)
-    const at = (name) => { const p = WORLD.places.find(p => p.name === name); return { x: p.x, y: p.y }; };
-    test("fallen anywhere, you come to at the last city you've reached on the road (the user's, 30 November 2026): Riverhold at first, where heroes start", () => {
-        expect(comeToFor({})).toEqual(at('Riverhold'));
-        expect(comeToFor(null)).toEqual(at('Riverhold'));
-        expect(comeToFor({ 'cleared-z35': true })).toEqual(at('Riverhold'));
-    });
-    test('then Highmarket, once Sir Aldous on its bridge has fallen', () => {
-        expect(comeToFor({ 'cleared-z35': true, 'cleared-z28': true })).toEqual(at('Highmarket'));
-        expect(comeToFor({ 'cleared-z35': true, 'cleared-z28': true, 'cleared-z20': true })).toEqual(at('Highmarket'));
-    });
-    test("then Stonebridge, once the Meadowlands' Master Infantryman at its bridge has fallen", () => {
-        expect(comeToFor({ 'cleared-z35': true, 'cleared-z28': true, 'cleared-z20': true, 'cleared-z19': true })).toEqual(at('Stonebridge'));
-    });
-});
+// (where you come to, fallen: the route's cities in turn, tests/unit/route.test.js)

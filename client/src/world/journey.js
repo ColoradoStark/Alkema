@@ -4,15 +4,17 @@
 // next, so the way it shows goes round rivers and over the bridges rather than straight at it. Pure: RoadGuide.js
 // draws what it says (tests/unit/journey.test.js).
 
-/** The steps, in order: a zone (its band in Bands.js) whose boss is to be felled, or a place to reach. */
-export const ROAD = [
-    { id: 'road-z35', zone: 'z35', text: 'Clear the Saltmere Point: fell the Goblin Rouser' },
-    { id: 'road-z28', zone: 'z28', text: 'Up the river road: fell Sir Aldous at the Market Fields' },
-    { id: 'road-z20', zone: 'z20', text: "Over Highmarket's bridge: fell the Ancient Ogre" },
-    { id: 'road-z19', zone: 'z19', text: 'Through the Meadowlands: fell the Master Infantryman' },
-    { id: 'road-stonebridge', place: 'Stonebridge', radius: 140, text: 'Cross the bridge into Stonebridge' },
-    { id: 'road-z25', zone: 'z25', text: 'Over Stonebridge Heath: fell the Bandit' },
-];
+import ROUTE from '../battle/route.json';
+
+/**
+ * The steps, in order: a zone (its band in Bands.js) whose boss is to be felled, or a place to reach. The route's
+ * (route.json, docs/zones/loop.md): each zone's `quest`, and after it the place it opens onto, if it names one (`reach`).
+ * Their ids are kept in heroes' saves (`quests.done`), so a place's is its name's.
+ */
+export const ROAD = ROUTE.zones.flatMap(z => [
+    { id: `road-z${z.zone}`, zone: `z${z.zone}`, text: z.quest },
+    ...(z.reach ? [{ id: `road-${z.reach.place.toLowerCase()}`, place: z.reach.place, radius: z.reach.radius, text: z.reach.text }] : []),
+]);
 
 /** The step you're on: the first not done (a zone's when it's cleared, a place's once reached); null at the road's end. */
 export function roadStep(isCleared, done) {
