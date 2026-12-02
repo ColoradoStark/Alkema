@@ -207,6 +207,9 @@ export const ACTION_SPELLS = {
                 const dx = f.foe.x - me.x, dy = f.foe.y - me.y, d = Math.hypot(dx, dy) || 1;
                 let to = { x: f.foe.x + dx / d * 26, y: f.foe.y + dy / d * 26 };
                 if (this._wet(to.x, to.y) || !this._inside(to.x, to.y)) to = { x: f.foe.x - dx / d * 26, y: f.foe.y - dy / d * 26 };
+                // (neither side of it ground to stand on: back where you were, never in the water, where walking
+                // can't get you out)
+                if (this._wet(to.x, to.y) || !this._inside(to.x, to.y)) to = me;
                 s.setPosition(to.x, to.y - this.FEET);
                 s.setDirection(this._dirOf(f.foe.x - to.x, f.foe.y - to.y));
                 this._fx('dark-magic', s.x, s.y);

@@ -1199,6 +1199,41 @@ test.describe('Struck again and again, a foe still strikes back', () => {
 });
 
 test.describe('Never stuck', () => {
+    test("a swing's step in never takes you into the water (the user's, December 2026: swinging a mace at a foe across the water below Highmarket, they were stepped into the river and couldn't walk out)", async ({ page }) => {
+        test.setTimeout(150000);
+        await enterWorld(page);
+        await atThePoint(page);
+        await keepUp(page);
+        const out = await page.evaluate(async () => {
+            const gs = window.__PHASER_GAME.scene.getScene('GameScene'), fd = gs.fieldDemons, me = gs.localPlayer.sprite;
+            const f = fd.foes.find(o => o.kind === 'rat' && o.foe.ready);
+            for (const o of fd.foes) o.stun = 1e9;
+            // (spots on the Point's shore: your feet on open ground, the water a step in toward a foe out over it)
+            const spots = [];
+            for (let py = 12300; py < 13700 && spots.length < 4; py += 24) for (let px = 5900; px < 7200 && spots.length < 4; px += 24) {
+                if (!fd._open(px, py) || spots.some(s => Math.hypot(s.x - px, s.y - py) < 200)) continue;
+                for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                    if (!fd._open(px + dx * 8, py + dy * 8) || fd._open(px + dx * 24, py + dy * 24)) continue;
+                    spots.push({ x: px, y: py, dx, dy });
+                    break;
+                }
+            }
+            const wet = [];
+            for (const s of spots) {
+                gs.tweens.killTweensOf(me);
+                me.setPosition(s.x, s.y - 23); me.body.reset(me.x, me.y);
+                f.foe.sprite.setPosition(s.x + s.dx * 56, s.y + s.dy * 56 - 23);
+                fd._swing(fd.you);
+                await new Promise(r => setTimeout(r, 400));
+                if (!fd._open(me.x, me.y + 23)) wet.push([s, Math.round(me.x), Math.round(me.y + 23)]);
+            }
+            for (const o of fd.foes) o.stun = 0;
+            return { spots: spots.length, wet };
+        });
+        expect(out.spots, 'spots on the shore').toBeGreaterThan(0);
+        expect(out.wet, JSON.stringify(out.wet)).toEqual([]);
+    });
+
     test("going round by its way, it doesn't catch on a rock's corner a hair off its line (the ledge test's foe stood 6 s a hundredth of a pixel above a turn of its way, the tile beside it over its zone's edge, creeping toward the line and never there)", async ({ page }) => {
         test.setTimeout(120000);
         await enterWorld(page);

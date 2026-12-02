@@ -31,6 +31,7 @@ import { Ship } from '../world/Ship.js';
 import { audio } from '../audio/audio.js';
 import { Heeds } from './Heeds.js';
 import { short } from '../upgrades/Upgrades.js';
+import { clearStep } from './step.js';
 import { ZONES, ORDER, GOLD_SHARE, packEssence, strengthFor, cleared, REGROW_MS, comeToFor } from './zones.js';
 export { ZONES, packEssence, strengthFor };         // (how hard each zone is: zones.js)
 
@@ -1375,6 +1376,13 @@ export class FieldDemons {
         if (this._open(x, y + FEET) && !(f?.openLand && this._beyond(x, y + FEET))) this.scene.tweens.add({ targets: s, x, y, duration: 90, ease: 'Quad.easeOut' });
     }
 
+    /** A hero's step in to a swing, as far as open ground goes (`clearStep`): never into the water or rock, where
+     * walking can't get you out. */
+    _stepIn(s, dx, dy) {
+        const { x, y } = clearStep((x, y) => this._open(x, y), { x: s.x, y: s.y + FEET }, dx, dy);
+        if (x || y) this.scene.tweens.add({ targets: s, x: s.x + x, y: s.y + y, duration: 110 });
+    }
+
     /** Can't be stood on (water, or anything else in the way). */
     _wet(x, y) {
         return !this._open(x, y);
@@ -1497,7 +1505,7 @@ export class FieldDemons {
             const d = Math.hypot(f.foe.x - me.x, f.foe.y - me.y);
             if (!ranged && d > REACH - 6) {         // just out of reach: step in to it
                 const k = Math.min(LUNGE, d - REACH + 10) / d;
-                this.scene.tweens.add({ targets: who.sprite, x: who.sprite.x + (f.foe.x - me.x) * k, y: who.sprite.y + (f.foe.y - me.y) * k, duration: 110 });
+                this._stepIn(who.sprite, (f.foe.x - me.x) * k, (f.foe.y - me.y) * k);
             }
         }
         who.shotRange = ranged ? 0.01 : undefined;          // (its own arrow flies only the way it faces: ours flies at them)
@@ -1620,7 +1628,7 @@ export class FieldDemons {
                 s.setDirection(dirOf(f.foe.x - me.x, f.foe.y - me.y));
                 if (d > REACH - 6) {
                     const k = Math.min(LUNGE + 16, d - REACH + 10) / d;
-                    this.scene.tweens.add({ targets: s, x: s.x + (f.foe.x - me.x) * k, y: s.y + (f.foe.y - me.y) * k, duration: 110 });
+                    this._stepIn(s, (f.foe.x - me.x) * k, (f.foe.y - me.y) * k);
                 }
             }
         }
