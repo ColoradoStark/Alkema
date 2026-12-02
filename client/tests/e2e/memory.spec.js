@@ -47,7 +47,7 @@ async function enterWorld(page) {
 const keepUp = (page) => page.evaluate(() => {
     const ui = window.__PHASER_GAME.scene.getScene('UIScene'), stats = ui.inventory.stats;
     if (stats && !(stats.hp?.max >= 100000)) Object.defineProperty(stats, 'hp', { value: { ...stats.hp, max: 100000 }, configurable: true, writable: true });
-    ui.hp.max = Math.max(ui.hp.max, 100000); ui.hp.now = ui.hp.max;
+    ui.hero.hp.max = Math.max(ui.hero.hp.max, 100000); ui.hero.hp.now = ui.hero.hp.max;
 });
 
 /** Pictures held, decoded (MB), and painted portraits and voice clips held. */

@@ -49,13 +49,17 @@ test.describe('Living world', () => {
         // (then Wren to find, in Riverhold, before the villages: town.spec.js "Find Wren")
         expect(await quest(page)).toEqual({ id: 'wren', progress: 0 });
         await page.evaluate(() => window.__PHASER_GAME.scene.getScene('UIScene').quests.met('wren', 'riverhold'));
-        expect(await quest(page)).toEqual({ id: 'fernwick', progress: 0 });
+        // (then the road to Stonebridge, before the list: progression.md; the list's next, Fernwick, under it)
+        const listed = () => page.evaluate(() => window.__PHASER_GAME.scene.getScene('UIScene').quests.listed?.id ?? null);
+        await expect.poll(() => quest(page)).toEqual({ id: 'road-z35', progress: 0 });
+        expect(await listed()).toBe('fernwick');
 
         // Coming back as the same hero picks up where they left off...
         await page.reload();
         await page.locator('#cc-play').click({ timeout: 60000 });
         await page.waitForFunction(() => window.__PHASER_GAME.scene.getScene('UIScene')?.quests, null, { timeout: 30000 });
-        expect(await quest(page)).toEqual({ id: 'fernwick', progress: 0 });
+        await expect.poll(() => quest(page)).toEqual({ id: 'road-z35', progress: 0 });
+        expect(await listed()).toBe('fernwick');
 
         // ...and a brand-new hero starts from the beginning
         await page.reload();
@@ -69,8 +73,15 @@ test.describe('Living world', () => {
 
     test('walking to a landmark completes its quest', async ({ page }) => {
         await enterWorld(page);
-        await page.evaluate(() => { const q = window.__PHASER_GAME.scene.getScene('UIScene').quests; q.index = 2; q.done.add('wren'); });
-        expect((await quest(page)).id).toBe('fernwick');
+        // (the road to Stonebridge behind them, so the list's quest is the one shown: progression.md)
+        await page.evaluate(async () => {
+            const { ROAD } = await import('/src/world/journey.js');
+            const gs = window.__PHASER_GAME.scene.getScene('GameScene'), q = gs.scene.get('UIScene').quests;
+            for (const s of ROAD) if (s.zone) gs.progress.set(`cleared-${s.zone}`); else q.done.add(s.id);
+            q.index = 2;
+            q.done.add('wren');
+        });
+        await expect.poll(async () => (await quest(page)).id).toBe('fernwick');
         await page.evaluate(() => {
             const ui = window.__PHASER_GAME.scene.getScene('UIScene');
             const me = window.__PHASER_GAME.scene.getScene('GameScene').localPlayer.sprite;

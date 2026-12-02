@@ -80,10 +80,6 @@ export function barrelLoot(rand = Math.random) {
     return { gold: 0, item: null };
 }
 
-/** Whether a flag condition ('flag' or '!flag') holds (GameScene.flags: what's been opened, won, drained). */
-export function holds(when, flags) {
-    return when.startsWith('!') ? !flags[when.slice(1)] : !!flags[when];
-}
 
 /**
  * Work townsfolk do with the tool in their hands, made from the moves on
@@ -231,11 +227,11 @@ export class Town {
 
     /** Show what the flags show, and block what they block. */
     refresh() {
-        const flags = this.scene.flags || {};
+        const progress = this.scene.progress;
         this.blocked.set(this.baseBlocked);
         const c = this.cell;
         for (const g of this.gated) {
-            const on = holds(g.when, flags);
+            const on = !!progress?.holds(g.when);
             g.image?.setVisible(on);
             if (!on) continue;
             for (const [x0, y0, x1, y1] of g.solid || []) {
@@ -460,9 +456,9 @@ export class Town {
      */
     exitAt(x, y, intent, skip = null) {
         const going = { left: intent.dx < 0, right: intent.dx > 0, up: intent.dy < 0, down: intent.dy > 0 };
-        const flags = this.scene.flags || {};
+        const progress = this.scene.progress;
         return this.data.exits.find((e) => !skip?.has(e) && (e.dir === 'any' ? intent.dx || intent.dy : going[e.dir])
-            && (!e.needs || flags[e.needs]) && this.inExit(e, x, y)) || null;
+            && (!e.needs || progress?.has(e.needs)) && this.inExit(e, x, y)) || null;
     }
 
     /** Are a hero's feet at (x, y) in way out `e` (`margin` px round it)? */

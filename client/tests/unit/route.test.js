@@ -8,8 +8,9 @@ import MARKET from '../../src/battle/market.json';
 import ROAD_PLACES from '../../src/battle/road.json';
 import WARDENS from '../../src/battle/wardens.json';
 import { WORLD } from '../../src/world/places.js';
-import { ORDER, BOSS_STEP, HOME, ZONES, comeToFor } from '../../src/battle/zones.js';
+import { ORDER, BOSS_STEP, HOME, ZONES } from '../../src/battle/zones.js';
 import { ROAD } from '../../src/world/journey.js';
+import { Progress } from '../../src/progress.js';
 vi.mock('../../src/battle/Foe.js', () => ({ loadFoe() {}, forgetFoe() {} }));
 const { BANDS, BAND_KINDS, ZONE_WARDENS, WARDEN_WORDS, wardenOf } = await import('../../src/battle/Bands.js');
 
@@ -73,13 +74,13 @@ describe('The route', () => {
 
     test('you come to at the start, then at each city its zone opens, in the route\'s order', () => {
         const at = (name) => { const p = WORLD.places.find(p => p.name === name); return { x: p.x, y: p.y }; };
-        const flags = {};
-        expect(comeToFor(flags)).toEqual(at(ROUTE.start));
+        const progress = new Progress();
+        expect(progress.comeTo()).toEqual(at(ROUTE.start));
         let city = ROUTE.start;
         for (const z of ROUTE.zones) {
-            flags[`cleared-${fam(z)}`] = true;
+            progress.clear(fam(z));
             city = z.comeTo || city;
-            expect(comeToFor(flags), fam(z)).toEqual(at(city));
+            expect(progress.comeTo(), fam(z)).toEqual(at(city));
         }
     });
 });

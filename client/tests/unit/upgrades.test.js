@@ -3,7 +3,8 @@
 // spells taught as they're maxed; heroes from before starting afresh. (What it looks like is upgrades.spec.js's.)
 import { readFileSync } from 'node:fs';
 import { describe, test, expect, beforeEach } from 'vitest';
-import { Upgrades, HEROES, MAX, BLESSINGS, OFFERED, lifeAfter, lifeAtStart } from '../../src/upgrades/Upgrades.js';
+import { Upgrades, HEROES, MAX, BLESSINGS, OFFERED } from '../../src/upgrades/Upgrades.js';
+import { lifeAfter, lifeAtStart } from '../../src/hero.js';
 import { packEssence, GOLD_SHARE } from '../../src/battle/zones.js';
 import { Spellbook } from '../../src/magic/Spellbook.js';
 import { account } from '../../src/account/account.js';

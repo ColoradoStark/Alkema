@@ -117,7 +117,7 @@ export class QuestTracker {
     }
 
     /**
-     * Each frame, as the road stands (`cleared(zone)`, zones.js's for this hero) and how the step's zone is going
+     * Each frame, as the road stands (`cleared(zone)`, progress.js's for this hero) and how the step's zone is going
      * (RoadGuide's `tally`: its packs beaten, or null once its boss is all that's left). A step done ticks off.
      */
     setRoad(cleared, tally = null) {

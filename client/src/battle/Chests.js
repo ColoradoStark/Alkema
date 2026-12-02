@@ -68,7 +68,7 @@ export class Chests {
     /** A hoard's chest stands while you're near it and haven't had what's in it; out of reach, it goes. */
     _hoards(feet) {
         for (const h of HOARDS) {
-            const near = Math.hypot(wrapDelta(feet.x, h.x), wrapDelta(feet.y, h.y)) < HOARD_NEAR && !this.scene.flags?.[h.flag];
+            const near = Math.hypot(wrapDelta(feet.x, h.x), wrapDelta(feet.y, h.y)) < HOARD_NEAR && !this.scene.progress?.has(h.flag);
             if (near && !h.chest) {
                 const sprite = this.scene.add.sprite(h.x, h.y, 'cc-chests', CHEST_FRAMES.shut).setOrigin(0.5, 0.9).setScale(1.5);
                 h.chest = { x: h.x, y: h.y, sprite, open: false, landed: true, loot: { gold: h.gold, item: h.item }, flag: h.flag, hoard: h };
@@ -95,7 +95,7 @@ export class Chests {
         const inventory = ui?.inventory;
         const { item } = chest.loot, gold = inventory?.found(chest.loot.gold) ?? chest.loot.gold;
         inventory?.loot(gold, item);
-        if (chest.flag) this.scene.setFlag?.(chest.flag);      // (a hoard's: once for each hero)
+        if (chest.flag) this.scene.progress?.set(chest.flag);      // (a hoard's: once for each hero)
         const s = this.scene, sprite = chest.sprite;
         audio.play('chest_open');
         if (gold) audio.play('coins');

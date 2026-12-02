@@ -4,7 +4,7 @@
 // spent to the last doesn't put the weakest hero a pack ahead; no new hero skips a pack's upgrades for long.
 import { describe, test, expect } from 'vitest';
 import ROUTE from '../../src/battle/route.json';
-import { ZONES, ORDER, packEssence, strengthFor, tooStrong, BOSS_STEP, cleared, EDGE } from '../../src/battle/zones.js';
+import { ZONES, ORDER, packEssence, strengthFor, tooStrong, BOSS_STEP, EDGE } from '../../src/battle/zones.js';
 import { Upgrades } from '../../src/upgrades/Upgrades.js';
 import { account } from '../../src/account/account.js';
 
@@ -82,11 +82,6 @@ describe('The climb up the Saltmere Point', () => {
 });
 
 describe('The Market Fields, the next zone north of Riverhold', () => {
-    test("a zone is cleared by its boss felled, and only that (the user's, November 2026: strong as he's made for counted once, and they walked past the Meadowlands' boss)", () => {
-        expect(cleared('z28', { 'cleared-z28': true })).toBe(true);
-        expect(cleared('z28', {})).toBe(false);
-        expect(cleared('z19', { 'cleared-z20': true })).toBe(false);
-    });
     const MARKET = 14;      // its packs (field.spec.js checks the zone has them)
     /** A new hero up the Point, its Rouser and all, then `packs` of the Market Fields: what each spent, and how they stood. */
     function road(a, h, packs = MARKET) {

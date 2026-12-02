@@ -93,9 +93,9 @@ const stage = (page, ahead = 34, keep = []) => page.evaluate(([ahead, keep]) => 
     me.setPosition(at.x, at.y - 23);
     me.body.reset(me.x, me.y);
     me.setDirection('up');
-    ui.hp.max = ui.hp.now = 500;
+    ui.hero.hp.max = ui.hero.hp.now = 500;
     b.you.guard = 0;
-    Object.assign(ui.mp, { now: 50, max: 50 });
+    Object.assign(ui.hero.mp, { now: 50, max: 50 });
     ui.bottomControls._cooldown.until = 0;
     window.__played = [];
     window.__shakes = 0;
@@ -105,7 +105,7 @@ const stage = (page, ahead = 34, keep = []) => page.evaluate(([ahead, keep]) => 
 const blue = (page) => page.evaluate(() => window.__PHASER_GAME.scene.getScene('UIScene').handleAbility());
 const state = (page) => page.evaluate(() => {
     const gs = window.__PHASER_GAME.scene.getScene('GameScene'), ui = gs.scene.get('UIScene'), [f] = window.__two;
-    return { hp: f.hp, max: f.maxHp, mp: ui.mp.now, life: ui.hp.now, cooling: ui.bottomControls.coolingDown,
+    return { hp: f.hp, max: f.maxHp, mp: ui.hero.mp.now, life: ui.hero.hp.now, cooling: ui.bottomControls.coolingDown,
         fx: [...window.__fx], played: [...window.__played], shakes: window.__shakes };
 });
 
@@ -165,7 +165,7 @@ test.describe('Spells in a fight', () => {
             await stage(page);
             // (no magic back while it's measured: a point comes back every 3 s of a fight, its count carried from the
             // spell before, and with the arrow slow to land under load one came back before the cost was read)
-            await page.evaluate(() => { window.__PHASER_GAME.scene.getScene('GameScene').fieldDemons._mpT = -60000; });
+            await page.evaluate(() => { window.__PHASER_GAME.scene.getScene('GameScene').hero._mpT.fighting = -60000; });
             const before = await state(page);
             await blue(page);
             await expect.poll(async () => (await state(page)).hp, { timeout: 5000, message: id }).toBeLessThan(before.max);
@@ -189,7 +189,7 @@ test.describe('Spells in a fight', () => {
         // so set before it has, your 150 of 500 came back as full health, nothing to mend, whenever no frame fell between)
         const low = await page.evaluate(async () => {
             await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-            const life = window.__PHASER_GAME.scene.getScene('UIScene').hp;
+            const life = window.__PHASER_GAME.scene.getScene('UIScene').hero.hp;
             return (life.now = Math.ceil(life.max * 0.3));
         });
         await blue(page);
@@ -252,17 +252,17 @@ test.describe('Spells in a fight', () => {
                         me.body.reset(me.x, me.y);
                         me.setDirection('up');
                         Object.assign(m, { ward: 0, blocks: 0, rage: null, hidden: 0, ambush: 0 });
-                        ui.hp.now = Math.ceil(ui.hp.max * 0.3);
-                        Object.assign(ui.mp, { now: 50, max: 50 });
+                        ui.hero.hp.now = Math.ceil(ui.hero.hp.max * 0.3);
+                        Object.assign(ui.hero.mp, { now: 50, max: 50 });
                         ui.bottomControls._cooldown.until = 0;
-                        window.__before = ui.hp.now;
+                        window.__before = ui.hero.hp.now;
                         // What's seen on any frame from now on
                         window.__seen = {};
                         gs.events.off('postupdate', window.__look);
                         window.__look = () => {
                             const [f, g] = window.__two, seen = window.__seen;
                             const now = { hurt: f.hp < 5000, hurt1: g.hp < 5000, stun: f.stun > 0, slow: f.slow > 0, mark: f.mark > 0, curse: f.curse > 0, poison: !!f.poison,
-                                ward: m.ward > 0, blocks: m.blocks > 0, rage: !!m.rage, hidden: m.hidden > 0, mend: ui.hp.now > window.__before };
+                                ward: m.ward > 0, blocks: m.blocks > 0, rage: !!m.rage, hidden: m.hidden > 0, mend: ui.hero.hp.now > window.__before };
                             for (const k in now) seen[k] ||= now[k];
                         };
                         gs.events.on('postupdate', window.__look);
@@ -290,8 +290,8 @@ test.describe('Spells in a fight', () => {
             me.setPosition(at.x, at.y - 23);
             me.body.reset(me.x, me.y);
             const from = { x: me.x, y: me.y - 40 };
-            const hurt = (n) => { m.guard = 0; const was = ui.hp.now; b._hurt(m, n, from); return was - ui.hp.now; };
-            ui.hp.max = ui.hp.now = 500;
+            const hurt = (n) => { m.guard = 0; const was = ui.hero.hp.now; b._hurt(m, n, from); return was - ui.hero.hp.now; };
+            ui.hero.hp.max = ui.hero.hp.now = 500;
             const plain = hurt(20);
             m.blocks = 1;
             const warded = hurt(20);
@@ -301,13 +301,13 @@ test.describe('Spells in a fight', () => {
             // A foe's blow at someone in smoke, or cursed to miss
             const strikeAt = async () => {
                 m.guard = 0;
-                const was = ui.hp.now;
+                const was = ui.hero.hp.now;
                 f.stun = 0;
                 f.foe.sprite.setPosition(me.x, me.y - 20);
                 b._foeSwing(f);
                 await wait(400);
                 f.stun = 1e9;
-                return was - ui.hp.now;
+                return was - ui.hero.hp.now;
             };
             const open = await strikeAt();
             m.hidden = 2000;
@@ -370,12 +370,12 @@ test('a spell kept from mid-swing, with no foe left when it goes, does nothing a
             const left = await page.evaluate(() => new Promise(resolve => {
                 const gs = window.__PHASER_GAME.scene.getScene('GameScene'), fd = gs.fieldDemons, ui = gs.scene.get('UIScene');
                 const book = ui.spellbook, spell = book.spell(book.equipped), at = book.at(book.equipped) || spell.ranks?.[0];
-                const mp = ui.mp.now;
+                const mp = ui.hero.mp.now;
                 Object.defineProperty(fd, 'standing', { get: () => [], configurable: true });     // (the swing felled the last)
                 fd._queuedSpell = { spell, at };
                 setTimeout(() => {
                     delete fd.standing;
-                    resolve({ queued: !!fd._queuedSpell, mp: ui.mp.now - mp });
+                    resolve({ queued: !!fd._queuedSpell, mp: ui.hero.mp.now - mp });
                 }, 900);
             }));
             expect(left.queued, `${cls} ${id}`).toBe(false);

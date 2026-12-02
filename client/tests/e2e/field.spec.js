@@ -123,7 +123,7 @@ const keepUp = (page) => page.evaluate(() => {
     // (in its stats too: the game sets your most hit points from them every frame)
     const ui = window.__PHASER_GAME.scene.getScene('UIScene'), stats = ui.inventory.stats;
     if (stats && !(stats.hp?.max >= 100000)) Object.defineProperty(stats, 'hp', { value: { ...stats.hp, max: 100000 }, configurable: true, writable: true });
-    ui.hp.max = Math.max(ui.hp.max, 100000); ui.hp.now = ui.hp.max;
+    ui.hero.hp.max = Math.max(ui.hero.hp.max, 100000); ui.hero.hp.now = ui.hero.hp.max;
 });
 
 /** Open ground `r` px off a foe's post (or its body, `fromBody`), in its own zone. */
@@ -166,7 +166,7 @@ async function strikesBack(page) {
         while (gs.time.now - t0 < 8000) {
             const st = `${H.state}${H.stun > 0 ? ' stun' : ''}${H.steady > 0 ? ' steady' : ''} d${Math.round(Math.hypot(H.foe.x - me.x, H.foe.y - me.y - 23))} dy${Math.round(H.foe.y - me.y - 23)}`;
             if (st.replace(/ d-?\d+ dy-?\d+/, '') !== last) { log.push(`${Math.round(gs.time.now - t0)} ${st}`); last = st.replace(/ d-?\d+ dy-?\d+/, ''); }
-            ui.hp.now = ui.hp.max;
+            ui.hero.hp.now = ui.hero.hp.max;
             fd.attack();            // (as fast as the button goes: a press mid-swing is kept)
             if (Math.hypot(H.foe.x - me.x, H.foe.y - me.y - 23) > 50) {       // (after it as it's knocked back, on open ground beside it)
                 const by = [[-36, 0], [36, 0], [0, 36], [0, -36]].find(([dx, dy]) => mine(H.foe.x + dx, H.foe.y + dy)) || [-36, 0];
@@ -226,8 +226,8 @@ test.describe("The Saltmere Point's foes", () => {
         await standAt(page, near.x, near.y);
         await expect.poll(() => field(page).then(f => pack.every(p => f.states[p.i] !== 'post')), { timeout: 3000 }).toBe(true);
         // They come at you, and one lands a blow
-        const before = await page.evaluate(() => window.__PHASER_GAME.scene.getScene('UIScene').hp.now);
-        await expect.poll(() => page.evaluate(() => window.__PHASER_GAME.scene.getScene('UIScene').hp.now), { timeout: 15000 }).toBeLessThan(before);
+        const before = await page.evaluate(() => window.__PHASER_GAME.scene.getScene('UIScene').hero.hp.now);
+        await expect.poll(() => page.evaluate(() => window.__PHASER_GAME.scene.getScene('UIScene').hero.hp.now), { timeout: 15000 }).toBeLessThan(before);
         await mighty(page);
         // Swing back (at whichever is nearest before you) till one falls: essence, and a little gold
         const was = await page.evaluate(() => { const inv = window.__PHASER_GAME.scene.getScene('UIScene').inventory; return { gold: inv.gold, essence: inv.essence }; });
@@ -336,7 +336,7 @@ test.describe("The Saltmere Point's foes", () => {
         await standAt(page, spot.x, spot.y);
         const arrow = await page.waitForFunction(() => {
             const fd = window.__PHASER_GAME.scene.getScene('GameScene').fieldDemons;
-            const hp = window.__PHASER_GAME.scene.getScene('UIScene').hp;
+            const hp = window.__PHASER_GAME.scene.getScene('UIScene').hero.hp;
             hp.now = hp.max;            // (kept standing)
             return fd.shots.find(s => s.side === 'foe')?.kind;
         }, null, { timeout: 15000 }).then(h => h.jsonValue());
@@ -449,12 +449,12 @@ test.describe("The Saltmere Point's foes", () => {
             for (const f of fd.foes) f.stun = 1e9;          // (held where they are: a bolt flies where one stood, and one charging can be past it)
             ui.spellbook = new ui.spellbook.constructor({ spells: ui.inventory.catalogue.spells, heroClass: 'mage', saved: false });
             ui.spellbook.equip('fireball');
-            ui.mp.max = Math.max(ui.mp.max, 20);
-            ui.mp.now = ui.mp.max;
-            const mp = ui.mp.now;
+            ui.hero.mp.max = Math.max(ui.hero.mp.max, 20);
+            ui.hero.mp.now = ui.hero.mp.max;
+            const mp = ui.hero.mp.now;
             ui.handleAbility();
             await new Promise(r => { const t = setInterval(() => fd.shots.some(s => s.side === 'party') && (clearInterval(t), r()), 20); setTimeout(() => (clearInterval(t), r()), 5000); });
-            return { spent: mp - ui.mp.now, resting: ui.bottomControls.coolingDown, shots: fd.shots.filter(s => s.side === 'party').map(s => s.kind), need: ui.spellbook.at('fireball').mp };
+            return { spent: mp - ui.hero.mp.now, resting: ui.bottomControls.coolingDown, shots: fd.shots.filter(s => s.side === 'party').map(s => s.kind), need: ui.spellbook.at('fireball').mp };
         });
         expect(cast.spent).toBe(cast.need);
         expect(cast.resting).toBe(true);
@@ -520,7 +520,7 @@ test.describe('A fight you can lose', () => {
             });
             const t0 = performance.now();
             while (performance.now() - t0 < 3000) {
-                ui.hp.now = ui.hp.max;
+                ui.hero.hp.now = ui.hero.hp.max;
                 await new Promise(r => requestAnimationFrame(r));
                 them.forEach((f, k) => { if (f.foe.left !== was[k]) turns[k]++; was[k] = f.foe.left; });
             }
@@ -591,7 +591,7 @@ test.describe("A foe after you doesn't let go while you're near", () => {
                 const states = new Set();
                 const t0 = performance.now();
                 while (performance.now() - t0 < ms) {
-                    ui.hp.max = 1e6; ui.hp.now = 1e6;
+                    ui.hero.hp.max = 1e6; ui.hero.hp.now = 1e6;
                     // you keep beside it (on open ground in its zone: set down in a tree, you'd be out of its reach)
                     const by = [[50, 0], [-50, 0], [0, 50], [0, -50]].find(([dx, dy]) => mine(f.foe.x + dx, f.foe.y + dy) && fd._open(f.foe.x + dx, f.foe.y + dy));
                     if (fd.foes.includes(f) && by) me.setPosition(f.foe.x + by[0], f.foe.y + by[1] - 23);
@@ -738,7 +738,7 @@ test.describe('The climb up the Saltmere Point (after Clicker Heroes)', () => {
         await buy.click();
         await expect(page.locator('.gear-tutor-arrow')).toHaveCount(0);
         expect(await pointing()).toBe(null);
-        expect(await page.evaluate(() => window.__PHASER_GAME.scene.getScene('GameScene').flags['tut-upgrade'])).toBe(true);
+        expect(await page.evaluate(() => window.__PHASER_GAME.scene.getScene('GameScene').progress.flags['tut-upgrade'])).toBe(true);
         // never again
         await page.evaluate(() => window.__PHASER_GAME.scene.getScene('UIScene').tutorUpgrade());
         expect(await pointing()).toBe(null);
@@ -831,7 +831,7 @@ test.describe('Foes that close in keep their heads', () => {
                     const was = them.map(f => f.foe.left);
                     const t1 = performance.now();
                     while (performance.now() - t1 < 4000) {
-                        ui.hp.max = 1e6; ui.hp.now = 1e6;
+                        ui.hero.hp.max = 1e6; ui.hero.hp.now = 1e6;
                         await frame();
                         them.forEach((f, k) => {
                             if (f.foe.left !== was[k] && f.state === 'chase') turns[k]++;
@@ -856,12 +856,12 @@ test.describe('Falling out on the world', () => {
         await standAt(page, POINT.x, POINT.y);
         await page.waitForFunction(() => window.__PHASER_GAME.scene.getScene('GameScene').fieldDemons.foes.length, null, { timeout: 30000 });
         await page.evaluate(() => {
-            const fd = window.__PHASER_GAME.scene.getScene('GameScene').fieldDemons, hp = window.__PHASER_GAME.scene.getScene('UIScene').hp;
+            const fd = window.__PHASER_GAME.scene.getScene('GameScene').fieldDemons, hp = window.__PHASER_GAME.scene.getScene('UIScene').hero.hp;
             fd._hurt(fd.you, hp.max * 10, { x: 0, y: 0 });
         });
-        expect(await page.evaluate(() => window.__PHASER_GAME.scene.getScene('UIScene').hp.now)).toBe(0);
+        expect(await page.evaluate(() => window.__PHASER_GAME.scene.getScene('UIScene').hero.hp.now)).toBe(0);
         await page.waitForFunction(() => !window.__PHASER_GAME.scene.getScene('GameScene')._fallenInField, null, { timeout: 10000 });
-        expect(await page.evaluate(() => { const hp = window.__PHASER_GAME.scene.getScene('UIScene').hp; return hp.now === hp.max; })).toBe(true);
+        expect(await page.evaluate(() => { const hp = window.__PHASER_GAME.scene.getScene('UIScene').hero.hp; return hp.now === hp.max; })).toBe(true);
         // (where heroes start: below Riverhold)
         const at = await page.evaluate(() => { const me = window.__PHASER_GAME.scene.getScene('GameScene').localPlayer.sprite; return { x: me.x, y: me.y }; });
         expect(Math.hypot(at.x - START.x, at.y - START.y)).toBeLessThan(96);
@@ -869,13 +869,13 @@ test.describe('Falling out on the world', () => {
         await page.evaluate(() => {
             const gs = window.__PHASER_GAME.scene.getScene('GameScene'), ui = window.__PHASER_GAME.scene.getScene('UIScene');
             gs.fieldDemons.release();
-            ui.hp.now = 1;
-            ui.mp.max = Math.max(ui.mp.max, 10);       // (a warrior may have none to come back)
-            ui.mp.now = 0;
-            ui._mpBack = 5000;
+            ui.hero.hp.now = 1;
+            ui.hero.mp.max = Math.max(ui.hero.mp.max, 10);       // (a warrior may have none to come back)
+            ui.hero.mp.now = 0;
+            ui.hero._mpT.resting = 5000;
         });
         await page.waitForTimeout(4000);
-        const bars = await page.evaluate(() => { const ui = window.__PHASER_GAME.scene.getScene('UIScene'); return { hp: ui.hp.now, mp: ui.mp.now, max: ui.mp.max, fight: ui.scene.get('GameScene').fieldDemons.engaged }; });
+        const bars = await page.evaluate(() => { const ui = window.__PHASER_GAME.scene.getScene('UIScene'); return { hp: ui.hero.hp.now, mp: ui.hero.mp.now, max: ui.hero.mp.max, fight: ui.scene.get('GameScene').fieldDemons.engaged }; });
         expect(bars.hp).toBe(1);
         expect(bars.mp, JSON.stringify(bars)).toBeGreaterThan(0);
     });
@@ -885,16 +885,16 @@ test.describe('Falling out on the world', () => {
         await enterWorld(page, '/', 'z28');
         const town = await page.evaluate(() => {
             const gs = window.__PHASER_GAME.scene.getScene('GameScene');
-            gs.flags['cleared-z35'] = gs.flags['cleared-z28'] = true;
+            gs.progress.flags['cleared-z35'] = gs.progress.flags['cleared-z28'] = true;
             return import('/src/world/places.js').then(m => m.WORLD.places.find(p => p.name === 'Highmarket'));
         });
         await standAt(page, POINT.x, POINT.y);
         await page.evaluate(() => {
-            const fd = window.__PHASER_GAME.scene.getScene('GameScene').fieldDemons, hp = window.__PHASER_GAME.scene.getScene('UIScene').hp;
+            const fd = window.__PHASER_GAME.scene.getScene('GameScene').fieldDemons, hp = window.__PHASER_GAME.scene.getScene('UIScene').hero.hp;
             fd._hurt(fd.you, hp.max * 10, { x: 0, y: 0 });
         });
         await page.waitForFunction(() => !window.__PHASER_GAME.scene.getScene('GameScene')._fallenInField, null, { timeout: 10000 });
-        const at = await page.evaluate(() => { const gs = window.__PHASER_GAME.scene.getScene('GameScene'), me = gs.localPlayer.sprite, hp = gs.scene.get('UIScene').hp; return { x: me.x, y: me.y + 23, full: hp.now === hp.max }; });
+        const at = await page.evaluate(() => { const gs = window.__PHASER_GAME.scene.getScene('GameScene'), me = gs.localPlayer.sprite, hp = gs.scene.get('UIScene').hero.hp; return { x: me.x, y: me.y + 23, full: hp.now === hp.max }; });
         expect(Math.hypot(at.x - town.x, at.y - town.y), JSON.stringify(at)).toBeLessThan(48);
         expect(at.full).toBe(true);
         // Its packs come (the zone cleared, they fight only if you come near): every one of them felled and come back
@@ -918,7 +918,7 @@ test.describe('Falling out on the world', () => {
         await standAt(page, POINT.x, POINT.y);
         await page.waitForFunction(() => window.__PHASER_GAME.scene.getScene('GameScene').fieldDemons.foes.length, null, { timeout: 30000 });
         await page.evaluate(() => {
-            const gs = window.__PHASER_GAME.scene.getScene('GameScene'), fd = gs.fieldDemons, hp = gs.scene.get('UIScene').hp;
+            const gs = window.__PHASER_GAME.scene.getScene('GameScene'), fd = gs.fieldDemons, hp = gs.scene.get('UIScene').hero.hp;
             fd._hurt(fd.you, hp.max * 10, { x: 0, y: 0 });
             gs.enterPlace({ name: 'Castle Dunmere', x: 10960, y: 10188 });
         });
@@ -926,7 +926,7 @@ test.describe('Falling out on the world', () => {
         const r = await page.evaluate(() => {
             const gs = window.__PHASER_GAME.scene.getScene('GameScene'), me = gs.localPlayer.sprite;
             return { town: !!gs.town, on: !!gs.town && me.x > 0 && me.y > 0 && me.x < gs.town.width && me.y < gs.town.height,
-                visible: me.visible, fallen: !!gs._fallenInField, full: gs.scene.get('UIScene').hp.now === gs.scene.get('UIScene').hp.max };
+                visible: me.visible, fallen: !!gs._fallenInField, full: gs.scene.get('UIScene').hero.hp.now === gs.scene.get('UIScene').hero.hp.max };
         });
         expect(r).toEqual({ town: true, on: true, visible: true, fallen: false, full: true });
     });
@@ -1115,7 +1115,7 @@ test.describe('Each in a pack comes its own way (after Pac-Man\'s ghosts)', () =
             // load a frame was a quarter of a second of it, and the moments they stood widest apart went unseen)
             gs.scene.pause();
             for (let t = 0; t < 5000; t += 50) {
-                ui.hp.max = 1e6; ui.hp.now = 1e6;
+                ui.hero.hp.max = 1e6; ui.hero.hp.now = 1e6;
                 fd._tick(50, { x: me.x, y: me.y + 23 });
                 const a = them.filter(f => f.hp > 0 && Math.hypot(f.foe.x - me.x, f.foe.y - me.y - 23) < 110).map(f => Math.atan2(f.foe.y - me.y - 23, f.foe.x - me.x));
                 for (const x of a) for (const y of a) most = Math.max(most, Math.abs(Math.atan2(Math.sin(x - y), Math.cos(x - y))));
@@ -1174,7 +1174,7 @@ test.describe('Struck again and again, a foe still strikes back', () => {
                 let ok = false, game = 0, trail = [], last = '';
                 // (timed by the game's own clock, as far as a foe goes in a frame, not the wall's: under load it ran out)
                 while (game < 15000 && !ok) {
-                    ui.hp.now = ui.hp.max;
+                    ui.hero.hp.now = ui.hero.hp.max;
                     me.setPosition(qx, qy - 23); me.body.reset(me.x, me.y);
                     ok = Math.hypot(f.foe.x - qx, f.foe.y - qy) < 70 || f.state === 'windup';
                     const st = `${f.state}${f.route ? ' r' + f.route.length : ''}`;
@@ -1329,11 +1329,11 @@ test.describe('A menu open, the fight holds', () => {
                 fd._windup = (o) => { fd._seen.windups++; w(o); };
             }
             fd._seen.windups = 0;
-            fd._hpAt = ui.hp.now;
+            fd._hpAt = ui.hero.hp.now;
         });
         const seen = () => page.evaluate(() => {
             const gs = window.__PHASER_GAME.scene.getScene('GameScene'), fd = gs.fieldDemons, ui = gs.scene.get('UIScene');
-            return { windups: fd._seen.windups, lost: fd._hpAt - ui.hp.now };
+            return { windups: fd._seen.windups, lost: fd._hpAt - ui.hero.hp.now };
         });
         await page.evaluate(() => {
             const gs = window.__PHASER_GAME.scene.getScene('GameScene'), fd = gs.fieldDemons, me = gs.localPlayer.sprite;
@@ -1365,7 +1365,7 @@ test.describe('Shadowstrike on the map', () => {
             const gs = window.__PHASER_GAME.scene.getScene('GameScene'), fd = gs.fieldDemons, ui = gs.scene.get('UIScene'), me = gs.localPlayer.sprite;
             ui.spellbook = new ui.spellbook.constructor({ spells: ui.inventory.catalogue.spells, heroClass: 'thief', saved: false });
             ui.spellbook.equip('shadowstrike');
-            ui.mp.max = ui.mp.now = 50;
+            ui.hero.mp.max = ui.hero.mp.now = 50;
             const f = fd.foes.find(o => o.kind === 'rat' && o.foe.ready);
             me.setPosition(f.foe.x + 60, f.foe.y - 23);
             me.body.reset(me.x, me.y);
@@ -1432,7 +1432,7 @@ test.describe("The first area is blocked off (the user's: the story beyond isn't
         return f && { state: f.state, kind: f.kind, hp: f.maxHp, barring: !!f.barring, off: Math.hypot(f.foe.x - me.x, f.foe.y - me.y - 23), onRoad: !(gs.overworld.forest.depthAt(f.foe.x, f.foe.y) > 0), ready: f.foe.ready };
     }, at);
     const notice = (page) => page.evaluate(() => window.__PHASER_GAME.scene.getScene('UIScene')._notice?.text ?? '');
-    const hurt = (page) => page.evaluate(() => { const ui = window.__PHASER_GAME.scene.getScene('UIScene'); return ui.hp.max - ui.hp.now; });
+    const hurt = (page) => page.evaluate(() => { const ui = window.__PHASER_GAME.scene.getScene('UIScene'); return ui.hero.hp.max - ui.hero.hp.now; });
 
     test("on the road out of Riverhold no guard comes for you; a step into the wood nothing comes; on where it darkens one comes and warns you off, striking no blow (the user's: they died before they knew it, then found it came too near the edge); deeper, it fights, far too strong; and it never sets foot on the road", async ({ page }) => {
         test.setTimeout(120000);
@@ -1626,7 +1626,7 @@ test.describe("The first area is blocked off (the user's: the story beyond isn't
             const gs = window.__PHASER_GAME.scene.getScene('GameScene'), ui = gs.scene.get('UIScene'), stats = ui.inventory.stats;
             const most = 40 * Math.max(...gs.fieldDemons.foes.filter(f => f.guard).map(f => f.damage));
             Object.defineProperty(stats, 'hp', { value: { ...stats.hp, max: most }, configurable: true, writable: true });
-            ui.hp.max = ui.hp.now = most;
+            ui.hero.hp.max = ui.hero.hp.now = most;
         });
         // You strike her
         await page.evaluate(({ x, y }) => {
@@ -1668,7 +1668,7 @@ test.describe("The first area is blocked off (the user's: the story beyond isn't
         const spot = await roadside(page);
         const press = () => page.evaluate(() => {
             const gs = window.__PHASER_GAME.scene.getScene('GameScene'), fd = gs.fieldDemons, ui = gs.scene.get('UIScene');
-            ui.mp.now = ui.mp.max = 1e6;
+            ui.hero.mp.now = ui.hero.mp.max = 1e6;
             ui.bottomControls.startCooldown(0);
             return { cast: fd.castEquipped(), swing: fd.attack(), targets: fd.standing.length, provoked: !!fd.provoked };
         });
@@ -1813,7 +1813,7 @@ test.describe("The wood's heart (the user's: past the guards a death run, its pa
         await expect.poll(() => page.evaluate(() => window.__PHASER_GAME.textures.exists('elven-glow')), { timeout: 10000 }).toBe(true);
         await standAt(page, heart.chest[0], heart.chest[1]);
         await expect.poll(() => page.evaluate(() => window.__PHASER_GAME.scene.getScene('UIScene').inventory.bag.includes('elven-spear')), { timeout: 10000 }).toBe(true);
-        expect(await page.evaluate(() => window.__PHASER_GAME.scene.getScene('GameScene').flags['heart-spear'])).toBe(true);
+        expect(await page.evaluate(() => window.__PHASER_GAME.scene.getScene('GameScene').progress.flags['heart-spear'])).toBe(true);
         // ...once: away and back, no chest
         await standAt(page, heart.chest[0] + 700, heart.chest[1]);
         await page.waitForTimeout(7000);
@@ -1861,7 +1861,7 @@ test.describe("The wood's heart (the user's: past the guards a death run, its pa
         for (const kind of kinds) {
             await page.evaluate((kind) => {
                 const gs = window.__PHASER_GAME.scene.getScene('GameScene'), fd = gs.fieldDemons, ui = window.__PHASER_GAME.scene.getScene('UIScene');
-                ui.hp.now = ui.hp.max;
+                ui.hero.hp.now = ui.hero.hp.max;
                 const me = gs.localPlayer.sprite;
                 const f = fd.foes.filter(o => o.kind === kind && o.foe.ready).sort((a, b) => Math.hypot(a.foe.x - me.x, a.foe.y - me.y) - Math.hypot(b.foe.x - me.x, b.foe.y - me.y))[0];
                 if (!f) return;
@@ -1910,7 +1910,7 @@ test.describe("The wood's heart (the user's: past the guards a death run, its pa
                 shot = null;
                 for (const o of fd.foes) { o.stun = 1e9; o.damage = 0; }          // (any come since held too: a guard's band summoned meanwhile shot)
                 const f = fd.foes.find(o => o.kind === kind && o.foe.ready);
-                ui.hp.now = ui.hp.max;
+                ui.hero.hp.now = ui.hero.hp.max;
                 const before = playing().filter(k => /halo/.test(k));
                 fd._foeSwing(f);
                 const casting = playing().filter(k => /halo/.test(k));
@@ -1951,22 +1951,22 @@ test.describe("The wood's heart (the user's: past the guards a death run, its pa
             const playing = () => gs.children.list.filter(o => o.active && o.anims?.currentAnim).map(o => o.anims.currentAnim.key);
             const me = gs.localPlayer.sprite, wait = ms => new Promise(r => setTimeout(r, ms));
             const res = {};
-            ui.hp.now = ui.hp.max;
-            let hp = ui.hp.now;
+            ui.hero.hp.now = ui.hero.hp.max;
+            let hp = ui.hero.hp.now;
             fd._foeSwing(f);
             res.halo = playing().includes('spell-fx-holy-halo');
             let beam = false;
             for (let t = 0; t < 60 && !beam; t++) { await wait(25); beam = playing().includes('spell-fx-light-beam'); }
             res.beam = beam;
             await wait(100);
-            res.struck = ui.hp.now < hp;
+            res.struck = ui.hero.hp.now < hp;
             await wait(1500);
-            hp = ui.hp.now = ui.hp.max;
+            hp = ui.hero.hp.now = ui.hero.hp.max;
             f.state = 'stand'; f.cd = 0;
             fd._foeSwing(f);
             me.setPosition(me.x + 80, me.y); me.body?.reset(me.x, me.y);
             await wait(1200);
-            res.dodged = ui.hp.now === hp;
+            res.dodged = ui.hero.hp.now === hp;
             return res;
         });
         expect(out.halo, 'the holy halo about her as she calls it').toBe(true);
@@ -2207,14 +2207,14 @@ test.describe('The Goblin Rouser, a boss fight', () => {
                 f.swings = f.spec.slam.every - 1;
                 fd._windup(f);
                 fd._slamMark(f);
-                window.__slam = { slam: f.slam, marked: !!f.ring, hp: gs.scene.get('UIScene').hp.now };
+                window.__slam = { slam: f.slam, marked: !!f.ring, hp: gs.scene.get('UIScene').hero.hp.now };
                 fd.you.guard = 0;
                 fd._slam(f);
             }, [boss.i, r]);
             await page.waitForTimeout(600);
             return page.evaluate((i) => {
                 const gs = window.__PHASER_GAME.scene.getScene('GameScene'), f = gs.fieldDemons.foes.find(f => f.i === i);
-                const was = window.__slam, hp = gs.scene.get('UIScene').hp;
+                const was = window.__slam, hp = gs.scene.get('UIScene').hero.hp;
                 const out = { slam: was.slam, marked: was.marked, hurt: was.hp - hp.now, gone: !f.ring };
                 hp.now = hp.max;
                 return out;
@@ -2277,7 +2277,7 @@ test.describe("The Market Fields, the next zone north of Riverhold (the user's, 
         const stats = window.__PHASER_GAME.scene.getScene('UIScene').inventory.stats, need = strengthFor('z28', 0);
         Object.defineProperty(stats, 'attack', { value: Math.ceil(need / 2000), configurable: true, writable: true });
         Object.defineProperty(stats, 'hp', { value: { ...stats.hp, max: 2000, now: 2000 }, configurable: true, writable: true });
-        window.__PHASER_GAME.scene.getScene('UIScene').hp.max = window.__PHASER_GAME.scene.getScene('UIScene').hp.now = 2000;
+        window.__PHASER_GAME.scene.getScene('UIScene').hero.hp.max = window.__PHASER_GAME.scene.getScene('UIScene').hero.hp.now = 2000;
     }));
     const card = (page) => page.evaluate(() => {
         const c = window.__PHASER_GAME.scene.getScene('UIScene')._zoneCard;
@@ -2326,7 +2326,7 @@ test.describe("The Market Fields, the next zone north of Riverhold (the user's, 
         test.setTimeout(120000);
         await enterWorld(page, '/', 'z28');
         await keepUp(page);
-        await page.evaluate(() => window.__PHASER_GAME.scene.getScene('GameScene').setFlag('cleared-z35'));
+        await page.evaluate(() => window.__PHASER_GAME.scene.getScene('GameScene').progress.set('cleared-z35'));
         // The pack nearest the wood, and a spot a little way into the trees beside it
         const spot = await page.evaluate(async () => {
             const { PACKS } = await import('/src/battle/FieldDemons.js'), gs = window.__PHASER_GAME.scene.getScene('GameScene'), ow = gs.overworld;
@@ -2400,7 +2400,7 @@ test.describe("The Market Fields, the next zone north of Riverhold (the user's, 
             h.state = 'chase';
             h.cd = 0;
             fd.you.guard = 0;
-            const hp = ui.hp.now;
+            const hp = ui.hero.hp.now;
             const seen = { lane: false, rode: false, winded: false, from: { x: h.foe.x, y: h.foe.y } };
             // (till he marks it, on the game's clock: four browsers at once slow every frame, and 3 s of the wall's wasn't enough)
             for (let t = 0; t < 240 && !h.charging && h.state !== 'charge'; t++) await new Promise(r => setTimeout(r, 50));
@@ -2416,8 +2416,8 @@ test.describe("The Market Fields, the next zone north of Riverhold (the user's, 
             for (let t = 0; t < 80 && h.state === 'charge'; t++) await new Promise(r => setTimeout(r, 25));
             seen.winded = h.state === 'recover' && !h.lane;
             seen.went = Math.round(Math.hypot(h.foe.x - seen.from.x, h.foe.y - seen.from.y));
-            seen.hurt = hp - ui.hp.now;
-            ui.hp.now = ui.hp.max;
+            seen.hurt = hp - ui.hero.hp.now;
+            ui.hero.hp.now = ui.hero.hp.max;
             h.chargeT = 1e9;
             return seen;
         }, [pack.k, aside]);
@@ -2661,10 +2661,10 @@ test.describe("The road on to Stonebridge: the Riverlands and the Meadowlands (t
     /** A hero as strong as a zone's `step`th pack is made for (and the zones before it cleared). */
     const strongFor = (page, fam, step) => page.evaluate(([fam, step]) => import('/src/battle/zones.js').then(({ strengthFor }) => {
         const gs = window.__PHASER_GAME.scene.getScene('GameScene'), ui = gs.scene.get('UIScene'), stats = ui.inventory.stats, need = strengthFor(fam, step);
-        for (const z of ['z35', 'z28', 'z20']) gs.flags[`cleared-${z}`] = true;
+        for (const z of ['z35', 'z28', 'z20']) gs.progress.flags[`cleared-${z}`] = true;
         Object.defineProperty(stats, 'attack', { value: Math.ceil(need / 2000), configurable: true, writable: true });
         Object.defineProperty(stats, 'hp', { value: { ...stats.hp, max: 2000, now: 2000 }, configurable: true, writable: true });
-        ui.hp.max = ui.hp.now = 2000;
+        ui.hero.hp.max = ui.hero.hp.now = 2000;
     }), [fam, step]);
 
     for (const [fam, z] of Object.entries(ZONES)) {
@@ -2729,7 +2729,7 @@ test.describe("The road on to Stonebridge: the Riverlands and the Meadowlands (t
                 const gs = window.__PHASER_GAME.scene.getScene('GameScene'), fd = gs.fieldDemons, f = fd.foes.find(f => f.i === i);
                 const before = gs.chests.chests.length;
                 fd._strikeFoe(f, f.hp, { x: f.foe.x, y: f.foe.y + 30 });
-                return { chests: gs.chests.chests.length - before, cleared: !!gs.flags[`cleared-${fam}`] };
+                return { chests: gs.chests.chests.length - before, cleared: !!gs.progress.flags[`cleared-${fam}`] };
             }, [boss.i, fam]);
             expect(out).toEqual({ chests: 1, cleared: true });
         });
@@ -2800,7 +2800,7 @@ test.describe("The road on to Stonebridge: the Riverlands and the Meadowlands (t
         await enterWorld(page, '/', 'z20');
         await strongFor(page, 'z20', 0);
         await keepUp(page);
-        await page.evaluate(() => { window.__PHASER_GAME.scene.getScene('GameScene').flags['cleared-z20'] = false; });
+        await page.evaluate(() => { window.__PHASER_GAME.scene.getScene('GameScene').progress.flags['cleared-z20'] = false; });
         const { PACKS } = await zone(page, 'z20');
         const lair = PACKS.find(p => p.lair), road = PACKS.filter(p => !p.lair), bridge = { x: 7592, y: 8704 };
         // (all about the way from the bridge to the way on, not over the valley: within a few tiles of the line, the way
@@ -2831,13 +2831,13 @@ test.describe("The road on to Stonebridge: the Riverlands and the Meadowlands (t
         // its edge or came for you from further off)
         await page.evaluate(() => import('/src/battle/zones.js').then(({ strengthFor, BOSS_STEP }) => {
             const gs = window.__PHASER_GAME.scene.getScene('GameScene'), ui = gs.scene.get('UIScene'), stats = ui.inventory.stats;
-            for (const z of ['z35', 'z28', 'z20']) gs.setFlag(`cleared-${z}`);
+            for (const z of ['z35', 'z28', 'z20']) gs.progress.set(`cleared-${z}`);
             const q = ui.quests;
             q.index = 2; q.done.add('wren'); q._render();
             Object.defineProperty(stats, 'attack', { value: Math.ceil(4 * strengthFor('z19', BOSS_STEP.z19) / 2000), configurable: true, writable: true });
             Object.defineProperty(stats, 'hp', { value: { ...stats.hp, max: 2000, now: 2000 }, configurable: true, writable: true });
-            ui.hp.max = ui.hp.now = 2000;
-            window.__mend = setInterval(() => { ui.hp.now = ui.hp.max; }, 50);
+            ui.hero.hp.max = ui.hero.hp.now = 2000;
+            window.__mend = setInterval(() => { ui.hero.hp.now = ui.hero.hp.max; }, 50);
         }));
         await standAt(page, way[0][0], way[0][1]);
         // Walk the way, then on over the bridge to Stonebridge's gate, steering the pad's stick as a thumb would
@@ -2980,9 +2980,9 @@ test.describe("The zone loop, the same for every zone", () => {
             await keepUp(page);
             await page.evaluate((fam) => {
                 const gs = window.__PHASER_GAME.scene.getScene('GameScene');
-                for (const z of ['z35', 'z28', 'z20']) if (z !== fam) gs.flags[`cleared-${z}`] = true;
+                for (const z of ['z35', 'z28', 'z20']) if (z !== fam) gs.progress.flags[`cleared-${z}`] = true;
                 // (never struck: this is about their coming, not the fight)
-                window.__mend = setInterval(() => { const ui = gs.scene.get('UIScene'); ui.hp.now = ui.hp.max; gs.fieldDemons.you.guard = 1e9; }, 100);
+                window.__mend = setInterval(() => { const ui = gs.scene.get('UIScene'); ui.hero.hp.now = ui.hero.hp.max; gs.fieldDemons.you.guard = 1e9; }, 100);
             }, fam);
             // Open ground in the zone more than 13 tiles from every pack (past any foe's sight), 26 at most from one
             const spot = await page.evaluate((fam) => import('/src/battle/FieldDemons.js').then(({ PACKS }) => {
@@ -3032,11 +3032,11 @@ test.describe("The zone loop, the same for every zone", () => {
         // (every pack beaten but the one furthest from the way in)
         const far = await page.evaluate(([sx, sy]) => import('/src/battle/FieldDemons.js').then(({ PACKS, PLACES }) => {
             const gs = window.__PHASER_GAME.scene.getScene('GameScene'), fd = gs.fieldDemons;
-            for (const z of ['z35', 'z28', 'z20']) gs.flags[`cleared-${z}`] = true;
+            for (const z of ['z35', 'z28', 'z20']) gs.progress.flags[`cleared-${z}`] = true;
             const packs = PACKS.map((p, i) => ({ ...p, i })).filter(p => p.family === 'z19' && !p.lair);
             const last = packs.sort((a, b) => Math.hypot(b.at[0] - sx, b.at[1] - sy) - Math.hypot(a.at[0] - sx, a.at[1] - sy))[0];
             for (const p of PLACES) if (p.family === 'z19' && p.pack !== last.i) { fd.slain.add(p.i); fd.fell.add(p.i); }
-            window.__mend = setInterval(() => { const ui = gs.scene.get('UIScene'); ui.hp.now = ui.hp.max; fd.you.guard = 1e9; }, 100);
+            window.__mend = setInterval(() => { const ui = gs.scene.get('UIScene'); ui.hero.hp.now = ui.hero.hp.max; fd.you.guard = 1e9; }, 100);
             return Math.round(Math.hypot(last.at[0] - sx, last.at[1] - sy) / 32);
         }), [sx, sy]);
         expect(far, 'tiles off').toBeGreaterThan(30);
@@ -3055,7 +3055,7 @@ test.describe("The zone loop, the same for every zone", () => {
         await page.evaluate(() => {
             const gs = window.__PHASER_GAME.scene.getScene('GameScene');
             gs.fieldDemons.only = (fam) => fam === 'warden-z25';
-            for (const z of ['z35', 'z28', 'z20']) gs.flags[`cleared-${z}`] = true;
+            for (const z of ['z35', 'z28', 'z20']) gs.progress.flags[`cleared-${z}`] = true;
         });
         await keepUp(page);
         const { lair } = JSON.parse(readFileSync(new URL('../../src/battle/road.json', import.meta.url))).z19;
@@ -3084,7 +3084,7 @@ test.describe("The zone loop, the same for every zone", () => {
         expect(held.words).toMatch(/^An? (Delinquent|Thief|Thug) .*Master Infantryman/);
         const w = await page.evaluate(() => {
             const gs = window.__PHASER_GAME.scene.getScene('GameScene'), ui = gs.scene.get('UIScene'), f = gs.fieldDemons.foes.find(f => f.family === 'warden-z25');
-            return { kinds: [...new Set(gs.fieldDemons.foes.filter(f => f.family === 'warden-z25').map(f => f.kind))].sort(), hits: f.damage / ui.hp.max, scale: f.spec.scale ?? 1, boss: !!f.spec.boss };
+            return { kinds: [...new Set(gs.fieldDemons.foes.filter(f => f.family === 'warden-z25').map(f => f.kind))].sort(), hits: f.damage / ui.hero.hp.max, scale: f.spec.scale ?? 1, boss: !!f.spec.boss };
         });
         expect(w.kinds, "the heath's own, one of each").toEqual(['delinquentwarden', 'thiefwarden', 'thugwarden']);
         expect(w, 'no boss, their own size').toMatchObject({ scale: 1, boss: false });
@@ -3100,7 +3100,7 @@ test.describe("The zone loop, the same for every zone", () => {
         await page.evaluate(() => {
             const gs = window.__PHASER_GAME.scene.getScene('GameScene');
             gs.fieldDemons.forgive();
-            gs.flags['cleared-z19'] = true;
+            gs.progress.flags['cleared-z19'] = true;
         });
         await standAt(page, lair[0] - 200, lair[1]);
         await expect.poll(() => page.evaluate(() => window.__PHASER_GAME.scene.getScene('GameScene').fieldDemons.foes.filter(f => f.family === 'warden-z25').length), { timeout: 10000 }).toBe(0);

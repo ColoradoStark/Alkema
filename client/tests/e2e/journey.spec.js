@@ -71,13 +71,13 @@ test.describe('The road to Stonebridge', () => {
         await expect.poll(async () => { const r = await road(page); return r.target && (r.target.x !== LAIR.x || r.target.y !== LAIR.y) && r.zone === 35; }).toBe(true);
         await standAt(page, START.x, START.y);
         // Cleared (his flag), on up the river road to the Market Fields, the way heading north
-        await page.evaluate(() => window.__PHASER_GAME.scene.getScene('GameScene').setFlag('cleared-z35'));
+        await page.evaluate(() => window.__PHASER_GAME.scene.getScene('GameScene').progress.set('cleared-z35'));
         await expect.poll(() => road(page)).toMatchObject({ id: 'road-z28', count: '0/14', zone: 28, onFoot: true });
         const market = await road(page);
         expect(market.target.y).toBeLessThan(START.y - 32 * 40);         // (Sir Aldous's ground, by the bridge, far up the road)
         expect(market.last.y).toBeLessThan(START.y - 32 * 20);
         // The Riverlands and the Meadowlands cleared too: the city, its way on foot over the bridges
-        await page.evaluate(() => ['z28', 'z20', 'z19'].forEach(z => window.__PHASER_GAME.scene.getScene('GameScene').setFlag(`cleared-${z}`)));
+        await page.evaluate(() => ['z28', 'z20', 'z19'].forEach(z => window.__PHASER_GAME.scene.getScene('GameScene').progress.set(`cleared-${z}`)));
         await expect.poll(() => road(page)).toMatchObject({ id: 'road-stonebridge', line: 'Cross the bridge into Stonebridge', zone: 25, onFoot: true });
         // Close to the city, then at it: done, kept with the hero, and the list's quests come back; the field let go
         const city = await road(page);
@@ -87,7 +87,7 @@ test.describe('The road to Stonebridge', () => {
         // (then on, as every zone is: its heath's Bandit to fell; docs/zones/loop.md)
         await expect.poll(() => road(page)).toMatchObject({ id: 'road-z25', zone: 25, onFoot: true });
         expect(await page.evaluate(() => window.__ALKEMA_ACCOUNT.current.data.quests.done)).toContain('road-stonebridge');
-        await page.evaluate(() => window.__PHASER_GAME.scene.getScene('GameScene').setFlag('cleared-z25'));
+        await page.evaluate(() => window.__PHASER_GAME.scene.getScene('GameScene').progress.set('cleared-z25'));
         await expect.poll(() => road(page)).toMatchObject({ id: 'fernwick', trail: 0, arrow: false, field: false });
     });
 });

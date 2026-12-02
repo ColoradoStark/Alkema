@@ -1,4 +1,4 @@
-import { comeToFor } from '../battle/zones.js';
+import { Hero } from '../hero.js';
 import { Scene } from 'phaser';
 import { Player } from '../sprites/Player.js';
 import { GameNetworkBridge } from './GameNetworkBridge.js';
@@ -515,17 +515,18 @@ export class GameScene extends Scene {
         }
     }
 
-    /** What you've opened, drained and won in the dungeons, kept with your hero. */
-    get flags() {
-        this._flags ??= { ...(account.current?.data?.flags || {}) };
-        return this._flags;
+    /** The hero being played (hero.js): their hit points and magic, what they've done, kept with their save. */
+    get hero() {
+        if (!this._hero) {
+            this._hero = new Hero(account.current?.data, fields => account.updateProgress(fields));
+            this._hero.progress.onSet = () => this.town?.refresh();
+        }
+        return this._hero;
     }
 
-    setFlag(name) {
-        if (!name || this.flags[name]) return;
-        this.flags[name] = true;
-        account.updateProgress({ flags: { ...this.flags } });
-        this.town?.refresh();
+    /** What they've done (progress.js): opened, drained and won, the road's zones cleared. */
+    get progress() {
+        return this.hero.progress;
     }
 
     /**
@@ -540,12 +541,12 @@ export class GameScene extends Scene {
             ui?._healed?.();
             return say(sw.says);
         }
-        if (this.flags[sw.flag]) return;
+        if (this.progress.has(sw.flag)) return;
         if (sw.kind === 'bar' && Math.sign(feet.y - sw.y) !== Math.sign(sw.from[1] - sw.y)) {
             audio.play('block');
             return say(sw.locked);
         }
-        if (sw.kind === 'lock' && !this.flags[sw.needs]) {
+        if (sw.kind === 'lock' && !this.progress.has(sw.needs)) {
             audio.play('block');
             return say(sw.locked);
         }
@@ -560,8 +561,8 @@ export class GameScene extends Scene {
         } else {
             audio.play('latch');
         }
-        this.setFlag(sw.flag);
-        if (sw.key) this.setFlag(sw.key);
+        this.progress.set(sw.flag);
+        if (sw.key) this.progress.set(sw.key);
         say(sw.says);
     }
 
@@ -598,19 +599,18 @@ export class GameScene extends Scene {
     }
 
     /**
-     * Fallen out on the world: you come to below the last city you've reached on the road (`comeToFor`: Riverhold,
+     * Fallen out on the world: you come to below the last city you've reached on the road (`Progress.comeTo`: Riverhold,
      * Highmarket, Stonebridge), and they forget you. Mended, wherever you fell (the user's, November 2026).
      * Only falling mends you so: hit points still don't come back on their own.
      */
     comeTo() {
-        const city = comeToFor(this.flags);
+        const city = this.progress.comeTo();
         const at = { x: city.x, y: city.y - FEET };
         // Gone into a place as you fell (the user's: into Dunmere, and put back at the world's start inside its map,
         // nowhere to be seen): you come to there instead
         const away = () => this.town || this._changingRoom;
         const there = () => {
-            const hp = this.scene.get('UIScene')?.hp;
-            if (hp) hp.now = hp.max;
+            this.hero.mend(false);
             this.fieldDemons.forgive();
             this._fallenInField = false;
         };
@@ -627,8 +627,7 @@ export class GameScene extends Scene {
             me.setDirection('down');
             me.stopAnimation?.();
             this.cameras.main.centerOn(at.x, at.y);
-            const hp = this.scene.get('UIScene')?.hp;
-            if (hp) hp.now = hp.max;
+            this.hero.mend(false);
             this.fieldDemons.forgive();
             this._fallenInField = false;
             this._sendMove(0, 0);

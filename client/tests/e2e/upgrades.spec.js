@@ -75,14 +75,14 @@ test.describe('Upgrades', () => {
         expect(await ui(page, (ui) => ui.spellbook.rankOf('fireball'))).toBe(2);
         // Vigour: mostly hit points
         // (read short from a thousand, as every number is: 2.2K)
-        const hp = await page.evaluate(async () => (await import('/src/upgrades/Upgrades.js')).short(window.__PHASER_GAME.scene.getScene('UIScene').hp.max));
+        const hp = await page.evaluate(async () => (await import('/src/upgrades/Upgrades.js')).short(window.__PHASER_GAME.scene.getScene('UIScene').hero.hp.max));
         await expect(vigour).toContainText(`Hit points ${hp} →`);
         await vigour.locator('.gear-up-buy').click();
         await expect(vigour.locator('.gear-up-level')).toHaveText('1/10');
         await expect(vigour).not.toHaveClass(/is-unlocked/);
         // (ten levels of Strength of Arm gave some hit points, and this level of Vigour more)
         const base = await ui(page, (ui) => ui.inventory.stats.base.hp.max);
-        await expect.poll(() => ui(page, (ui) => ui.hp.max)).toBe(Math.round(base * 3.4 ** (0.4 * 10 + 0.6)));
+        await expect.poll(() => ui(page, (ui) => ui.hero.hp.max)).toBe(Math.round(base * 3.4 ** (0.4 * 10 + 0.6)));
         // Kept with the hero
         expect(await page.evaluate(async () => (await import('/src/account/account.js')).account.current.data.upgrades)).toMatchObject({ might: 10, vigour: 1 });
         // Too dear: says so, and nothing's spent
@@ -96,18 +96,18 @@ test.describe('Upgrades', () => {
         test.setTimeout(120000);
         await enterWorld(page);
         await asMage(page, 1e9);
-        await ui(page, (ui) => { ui.hp.now = 3; });
+        await ui(page, (ui) => { ui.hero.hp.now = 3; });
         await page.evaluate(() => window.__PHASER_GAME.scene.getScene('UIScene').bottomControls.switchTab('stats'));
-        const before = await ui(page, (ui) => ui.hp.max);
+        const before = await ui(page, (ui) => ui.hero.hp.max);
         await page.locator('.gear-up[data-up="might"] .gear-up-buy').click();
-        await expect.poll(() => ui(page, (ui) => ui.hp.max)).toBeGreaterThan(before);
-        const { now, max } = await ui(page, (ui) => ({ now: ui.hp.now, max: ui.hp.max }));
+        await expect.poll(() => ui(page, (ui) => ui.hero.hp.max)).toBeGreaterThan(before);
+        const { now, max } = await ui(page, (ui) => ({ now: ui.hero.hp.now, max: ui.hero.hp.max }));
         expect(now).toBe(3 + max - before);         // (as many short of full as before)
         // Kept with the hero, and back next time as it was
         await expect.poll(() => page.evaluate(async () => (await import('/src/account/account.js')).account.current.data.hp)).toBe(now);
         await page.reload();
         await enterWorld(page);
-        await expect.poll(() => ui(page, (ui) => ui.hp?.now), { timeout: 30000 }).toBe(now);
+        await expect.poll(() => ui(page, (ui) => ui.hero.hp?.now), { timeout: 30000 }).toBe(now);
     });
 
     test("the one you're on holds all it says inside its frame, on a phone (the user's: its words spilled out over the gold border, squeezed by the list)", async ({ page }) => {

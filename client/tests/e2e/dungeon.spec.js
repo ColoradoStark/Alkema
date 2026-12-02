@@ -22,7 +22,7 @@ const level = (page) => page.evaluate(() => window.__PHASER_GAME.scene.getScene(
 async function goTo(page, key, flags = {}) {
     await page.evaluate(async ([key, flags]) => {
         const gs = window.__PHASER_GAME.scene.getScene('GameScene');
-        Object.assign(gs.flags, flags);
+        Object.assign(gs.progress.flags, flags);
         if (!gs.town) {
             const { WORLD } = await import('/src/world/places.js');
             await gs.enterPlace(WORLD.places.find(p => p.name === 'Gloomwater Grotto'));
@@ -50,7 +50,7 @@ const walkFrom = (page, x, y, dir, ms) => page.evaluate(async ([x, y, dir, ms]) 
     keys[dir] = false;
 }, [x, y, dir, ms]);
 
-const flags = (page) => page.evaluate(() => ({ ...window.__PHASER_GAME.scene.getScene('GameScene').flags }));
+const flags = (page) => page.evaluate(() => ({ ...window.__PHASER_GAME.scene.getScene('GameScene').progress.flags }));
 const notice = (page) => page.evaluate(() => window.__PHASER_GAME.scene.getScene('UIScene')._notice?.text ?? '');
 
 test.describe('Gloomwater Grotto', () => {
@@ -127,7 +127,7 @@ test.describe('Gloomwater Grotto', () => {
         await walkFrom(page, door.x, door.y - 44, 'down', 700);
         await expect.poll(() => notice(page)).toContain('great key');
         expect((await flags(page))['gw-door']).toBeUndefined();
-        await page.evaluate(() => window.__PHASER_GAME.scene.getScene('GameScene').setFlag('gw-key'));
+        await page.evaluate(() => window.__PHASER_GAME.scene.getScene('GameScene').progress.set('gw-key'));
         await walkFrom(page, door.x, door.y - 44, 'down', 700);
         await expect.poll(() => flags(page).then(f => f['gw-door'])).toBe(true);
 
@@ -151,13 +151,13 @@ test.describe('Gloomwater Grotto', () => {
         test.setTimeout(90000);
         await enterWorld(page);
         await goTo(page, 'gloomwater-4');
-        await expect.poll(() => page.evaluate(() => window.__PHASER_GAME.scene.getScene('UIScene').hp?.max), { timeout: 15000 }).toBeGreaterThan(1);
-        await page.evaluate(() => { const ui = window.__PHASER_GAME.scene.getScene('UIScene'); ui.hp.now = 1; ui.mp.now = 0; });
+        await expect.poll(() => page.evaluate(() => window.__PHASER_GAME.scene.getScene('UIScene').hero.hp?.max), { timeout: 15000 }).toBeGreaterThan(1);
+        await page.evaluate(() => { const ui = window.__PHASER_GAME.scene.getScene('UIScene'); ui.hero.hp.now = 1; ui.hero.mp.now = 0; });
         const font = await page.evaluate(() => window.__PHASER_GAME.scene.getScene('GameScene').town.switches.find(s => s.kind === 'font'));
         await walkFrom(page, font.x + 44, font.y + 6, 'left', 900);
         await expect.poll(() => page.evaluate(() => {
             const ui = window.__PHASER_GAME.scene.getScene('UIScene');
-            return ui.hp.now === ui.hp.max && ui.mp.now === ui.mp.max;
+            return ui.hero.hp.now === ui.hero.hp.max && ui.hero.mp.now === ui.hero.mp.max;
         })).toBe(true);
     });
 });

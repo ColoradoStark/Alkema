@@ -142,7 +142,7 @@ test.describe('Castle Dunmere', () => {
         await goTo(page, 'dunmere-chapel');
         const bars = () => page.evaluate(() => {
             const ui = window.__PHASER_GAME.scene.getScene('UIScene');
-            return { hp: ui.hp.now, hpMax: ui.hp.max, mp: ui.mp.now, mpMax: ui.mp.max, gold: ui.inventory.gold };
+            return { hp: ui.hero.hp.now, hpMax: ui.hero.hp.max, mp: ui.hero.mp.now, mpMax: ui.hero.mp.max, gold: ui.inventory.gold };
         });
         await expect.poll(() => bars().then(b => b.hpMax), { timeout: 15000 }).toBeGreaterThan(1);
         const d = () => page.evaluate(() => {
@@ -152,8 +152,8 @@ test.describe('Castle Dunmere', () => {
         const ask = async (more) => {
             const price = await page.evaluate((more) => {
                 const ui = window.__PHASER_GAME.scene.getScene('UIScene');
-                ui.hp.now = 1;
-                ui.mp.now = 0;
+                ui.hero.hp.now = 1;
+                ui.hero.mp.now = 0;
                 ui._lastTalk = null;
                 const price = ui.healPrice();
                 ui.inventory.gold = price + more;
@@ -193,9 +193,9 @@ test.describe('Castle Dunmere', () => {
         // Worse hurt costs more; not hurt at all, nothing
         const scale = await page.evaluate(() => {
             const ui = window.__PHASER_GAME.scene.getScene('UIScene');
-            ui.hp.now = Math.ceil(ui.hp.max / 2);
+            ui.hero.hp.now = Math.ceil(ui.hero.hp.max / 2);
             const half = ui.healPrice();
-            ui.hp.now = ui.hp.max;
+            ui.hero.hp.now = ui.hero.hp.max;
             return { half, whole: ui.healPrice() };
         });
         expect(scale.half).toBeLessThan(price);
@@ -413,7 +413,9 @@ test.describe('Castle Dunmere', () => {
         const going = page.evaluate(() => window.__PHASER_GAME.scene.getScene('GameScene').enterPlace({ name: 'Castle Dunmere', x: 10928, y: 10220 }));
         await expect.poll(card, { timeout: 2000, intervals: [20] }).toEqual(['Entering', 'Castle Dunmere']);
         await going;
-        await expect.poll(card, { timeout: 2000 }).toBe(null);
+        // (gone as the move's done, `arrived`; asked with time to answer: just after a map changes the page is busy
+        // drawing the new one, and under load a question to it went unanswered past two seconds)
+        await expect.poll(card, { timeout: 10000 }).toBe(null);
         expect(await where(page)).toBe('dunmere');
         // Settled in the courtyard, the keep behind its door is fetched ahead
         await expect.poll(() => asked.includes('/towns/dunmere-keep.png'), { timeout: 10000 }).toBe(true);
@@ -437,7 +439,7 @@ test.describe('Castle Dunmere', () => {
         const out = page.evaluate(() => window.__PHASER_GAME.scene.getScene('GameScene').leaveTown());
         await expect.poll(card, { timeout: 2000, intervals: [20] }).toEqual(['Leaving', 'Castle Dunmere']);
         await out;
-        await expect.poll(card, { timeout: 2000 }).toBe(null);
+        await expect.poll(card, { timeout: 10000 }).toBe(null);
     });
 
     test("stairs read as stairs: a gold arrow over each, where it goes as you come near, footsteps and 'Going up' as you take it", async ({ page }) => {

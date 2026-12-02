@@ -1,7 +1,6 @@
 // How hard the overworld's foes are, by zone (FieldDemons.js fights them): plain numbers, nothing drawn, so the
 // balance can be tested without a browser (tests/unit/zones.test.js). Which zones there are and in what order is the
 // route's (route.json, docs/zones/loop.md): change the road there, and every zone's climb follows it.
-import { WORLD } from '../world/places.js';
 import ROUTE from './route.json';
 
 /**
@@ -71,31 +70,11 @@ const EDGE_PAST = 8;
 ZONES[EDGE] = onFrom(ZONES[ORDER.at(-1)], BOSS_STEP[ORDER.at(-1)] + EDGE_PAST);
 
 /**
- * A zone you've cleared: its boss felled (the flag `cleared-<zone>` kept with your hero). Only that (the user's,
- * November 2026: a hero as strong as he's made for counted too, and they walked past the Meadowlands' boss).
- */
-export function cleared(fam, flags) {
-    return !!flags?.[`cleared-${fam}`];
-}
-
-/**
  * A zone's packs come back this long after they fall, you away from them, once every one of them has fallen once
  * (docs/zones/loop.md: what you beat stays beaten till then, so a trip to the healer loses nothing; then you can grind
  * for its boss).
  */
 export const REGROW_MS = 90000;
-
-/**
- * Where you come to, fallen (`GameScene.comeTo`, mended wherever you fell): below the last city you've reached on the
- * road, where you stand coming out of it (the user's, 30 November 2026: Riverhold at first, then Highmarket, then
- * Stonebridge, the further you get): route.json's `start`, then each zone's `comeTo` once its boss has fallen.
- */
-const CITIES = [[ROUTE.start, null], ...ROUTE.zones.filter(z => z.comeTo).map(z => [z.comeTo, `z${z.zone}`])];
-export function comeToFor(flags) {
-    const [name] = CITIES.findLast(([, after]) => !after || cleared(after, flags));
-    const city = WORLD.places.find(p => p.name === name);
-    return { x: city.x, y: city.y };
-}
 
 /** A felled foe's gold, a share of its essence (what pays a healer, shops, chests). */
 export const GOLD_SHARE = 0.25 / 0.72;     // (a quarter of what essence paid before it was cut 20% and 10%: gold as it was)

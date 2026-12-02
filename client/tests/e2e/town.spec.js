@@ -686,11 +686,11 @@ test.describe('Riverhold', () => {
         for (const visit of [1, 2]) {
             const max = await page.evaluate(() => {
                 const ui = window.__PHASER_GAME.scene.getScene('UIScene');
-                ui.hp.now = 1;
+                ui.hero.hp.now = 1;
                 ui._lastTalk = null;
                 ui.inventory.gold = ui.healPrice();
                 ui.talkTo(window.__PHASER_GAME.scene.getScene('GameScene').town.folk.find(f => f.plan.id === 'healer'));
-                return { max: ui.hp.max, price: ui.healPrice() };
+                return { max: ui.hero.hp.max, price: ui.healPrice() };
             });
             for (let i = 0; i < 10 && !(await d()).choices; i++) {
                 await page.keyboard.press('Enter');
@@ -698,7 +698,7 @@ test.describe('Riverhold', () => {
             }
             await expect.poll(d).toMatchObject({ choices: true, text: `Shall I see to your wounds? (${max.price} gold)` });
             await page.locator('.story-choices button', { hasText: 'Yes' }).click();
-            expect(await page.evaluate(() => window.__PHASER_GAME.scene.getScene('UIScene').hp.now), `visit ${visit}`).toBe(max.max);
+            expect(await page.evaluate(() => window.__PHASER_GAME.scene.getScene('UIScene').hero.hp.now), `visit ${visit}`).toBe(max.max);
             expect(await page.evaluate(() => window.__PHASER_GAME.scene.getScene('UIScene').inventory.gold)).toBe(0);
             while ((await d()).open) {
                 await page.keyboard.press('Enter');
@@ -872,7 +872,7 @@ test.describe('Riverhold', () => {
                 marked: !!healer && gs.questMarks.marks.has(healer.sprite) };
         });
         expect((await quest()).id).toBe('swing');
-        await page.evaluate(() => { window.__PHASER_GAME.scene.getScene('UIScene').hp.now = 1; });
+        await page.evaluate(() => { window.__PHASER_GAME.scene.getScene('UIScene').hero.hp.now = 1; });
         await expect.poll(quest).toMatchObject({ id: 'heal', text: "You're badly hurt: get healed in Riverhold", target: { x: 6320, y: 11116 } });
         await page.evaluate(() => window.__PHASER_GAME.scene.getScene('GameScene').enterPlace({ name: 'Riverhold', x: 6320, y: 11116 }));
         const door = await page.evaluate(async () => (await (await fetch('/towns/riverhold.json')).json()).exits.find(e => e.to === 'riverhold-healer').rect);
@@ -886,7 +886,7 @@ test.describe('Riverhold', () => {
         const room = await quest();
         expect(room.target).toEqual(room.healer);
         // Mended (as she does on a yes): the quest's done, and the list's comes back
-        await page.evaluate(() => { const ui = window.__PHASER_GAME.scene.getScene('UIScene'); ui.hp.now = ui.hp.max; });
+        await page.evaluate(() => { const ui = window.__PHASER_GAME.scene.getScene('UIScene'); ui.hero.hp.now = ui.hero.hp.max; });
         await expect.poll(quest).toMatchObject({ id: 'swing', marked: false });
     });
 });

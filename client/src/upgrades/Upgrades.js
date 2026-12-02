@@ -164,24 +164,6 @@ export function rankAt(level) {
     return RANKS.filter(r => level >= r).length;
 }
 
-/**
- * Your hit points as your most changes (a level bought, gear put on or taken off): you're as hurt as you were, the
- * hit points it adds or takes added to or taken from the ones you have (the user's, November 2026: with only the most
- * raised, upgrading looked like losing health, and the next pack was fought with none of it), never below one. No
- * wound is mended by it: only the healer heals (the user's, earlier in November: a level healed you).
- */
-export function lifeAfter(hp, max) {
-    return { now: Math.max(1, Math.min(max, hp.now + max - hp.max)), max };
-}
-
-/**
- * The hit points you join with: what your save kept (`hp`, the user's: coming back to the game filled them), held
- * to your most; a new hero, or a save from before it was kept, full. Fallen as you left, you come to with one.
- */
-export function lifeAtStart(saved, max) {
-    return { now: Number.isFinite(saved) ? Math.max(1, Math.min(Math.round(saved), max)) : max, max };
-}
-
 export class Upgrades {
     /**
      * @param {object} opts

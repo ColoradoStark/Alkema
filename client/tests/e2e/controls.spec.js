@@ -147,7 +147,7 @@ test("a thief has a magic bar, as a mage has hers (the user's, November 2026: ev
         await page.waitForTimeout(300);
         return page.evaluate(() => {
             const ui = window.__PHASER_GAME.scene.getScene('UIScene');
-            return { max: ui.mp.max, shown: ui.topBar.mpBar.visible && ui.topBar.mpBg.visible };
+            return { max: ui.hero.mp.max, shown: ui.topBar.mpBar.visible && ui.topBar.mpBg.visible };
         });
     };
     const thief = await bar('thief');

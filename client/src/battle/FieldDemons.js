@@ -32,7 +32,7 @@ import { audio } from '../audio/audio.js';
 import { Heeds } from './Heeds.js';
 import { short } from '../upgrades/Upgrades.js';
 import { clearStep } from './step.js';
-import { ZONES, ORDER, GOLD_SHARE, packEssence, strengthFor, cleared, REGROW_MS, comeToFor } from './zones.js';
+import { ZONES, GOLD_SHARE, packEssence, strengthFor, REGROW_MS } from './zones.js';
 export { ZONES, packEssence, strengthFor };         // (how hard each zone is: zones.js)
 
 const FEET = Ship.BELOW_HERO;
@@ -73,7 +73,6 @@ const SPELL_SWELL = 1.4;        // how much bigger a melee spell swings
 const SPELL_SHAKE = [150, 0.006];     // a starter spell, cast by you: a light shake (ms, intensity)
 const SIGHT = 12 * TILE;        // what a spell or a shot can go at: the demons this near you
 const SLOWED = 0.4;             // a slowed demon's pace (Frost Lance)
-const MP_BACK_MS = 3000;        // magic comes back, a point at a time, as you fight
 const ATTACKERS = 2;            // at most this many wind up a blow at you at once; the rest circle (a warlock's fire doesn't wait its turn)
 const GUARD_MS = 700;           // struck, you can't be struck again for this long
 const KNOCK = 12;
@@ -217,7 +216,6 @@ export class FieldDemons {
         this.only = null;         // (the tests' switch, as weatherOverride: which bands may come, family => bool; null, every one)
         this.hunt = true;         // (and whether a zone's packs hunt you, `_hunt`: off for tests about something else)
         this._freeze = 0;
-        this._mpT = 0;
         this.MELEE_REACH = REACH + LUNGE + 10;
         this.FEET = FEET;
         this.width = this.height = Infinity;        // (a shot flies its reach: the world has no edge to stop it)
@@ -226,8 +224,8 @@ export class FieldDemons {
         this.you = {
             get who() { return scene.localPlayer; },
             get name() { return (scene.localPlayer?.characterData?.name || 'You').split(' ')[0]; },
-            get life() { return ui()?.hp || { now: 1, max: 1 }; },
-            get magic() { return ui()?.mp || { now: 0, max: 0 }; },
+            get life() { return scene.hero.hp || { now: 1, max: 1 }; },
+            get magic() { return scene.hero.mp || { now: 0, max: 0 }; },
             get book() { return ui()?.spellbook; },
             get spellPower() { return ui()?.inventory?.stats?.spell ?? 0; },
             get defence() { return ui()?.inventory?.stats?.defence ?? 0; },
@@ -277,7 +275,7 @@ export class FieldDemons {
         }
         // Each band comes as you near its stretch of coast, and goes as you leave it
         const here = `z${this.scene.overworld?.zoneAt?.(feet.x, feet.y)?.id}`;
-        this._near = new Set(Object.keys(FAMILIES).filter(fam => (!this.only || this.only(fam)) && !(FAMILIES[fam].until && cleared(FAMILIES[fam].until, this.scene.flags))
+        this._near = new Set(Object.keys(FAMILIES).filter(fam => (!this.only || this.only(fam)) && !(FAMILIES[fam].until && this.scene.progress?.cleared(FAMILIES[fam].until))
             && ((fam === here && this._hunted(fam)) || PACKS.some(({ at: [x, y], family, near, far }) =>
             family === fam && Math.hypot(x - feet.x, y - feet.y) < (this._up.has(fam) ? far ?? FAR : near ?? NEAR)))));
         // (and stays while one of it is after you, however far from its posts it's followed you)
@@ -362,20 +360,16 @@ export class FieldDemons {
 
     /** Your queued swing or spell, and your magic coming back as you fight. */
     _yours(delta) {
-        const who = this.you.who, mp = this.you.magic;
-        if (this.engaged && mp.now < mp.max && (this._mpT += delta) >= MP_BACK_MS / (this.scene.scene.get('UIScene')?.upgrades?.regen ?? 1)) {
-            this._mpT = 0;
-            mp.now++;
-        }
+        const who = this.you.who;
+        if (this.engaged) this.scene.hero.magicBack(delta, true, this.scene.scene.get('UIScene')?.upgrades?.regen ?? 1);
         if (who.isAttacking) return;
         if (this._queuedSpell) {
             const { spell, at } = this._queuedSpell;
             this._queuedSpell = null;
             // (the swing it waited on can have felled the last foe in sight: gone off at no one, it threw and froze the
             // game for good, the user's; it goes only if it still can, else its magic comes back)
-            const ui = this.scene.scene.get('UIScene');
             if (ACTION_SPELLS[spell.kind]?.can?.call(this, this.you, spell, at) == null) this._castNow(this.you, spell, at, true);
-            else if (ui?.mp) ui.mp.now = Math.min(ui.mp.max, ui.mp.now + (at.mp || 0));
+            else this.scene.hero.refund(at.mp || 0);
         } else if (this._queued) {
             this._queued = false;
             this._swing(this.you, true);
@@ -530,14 +524,14 @@ export class FieldDemons {
         // (it can't go: with one after you, it says why; with none, the world's own cast)
         const why = !spell || !at || !kind ? 'Equip a spell on the Equip page'
             : ui.bottomControls.coolingDown ? ''
-            : (at.mp || 0) > (ui.mp?.now || 0) ? `${spell.name} needs ${at.mp} MP`
+            : (at.mp || 0) > (this.scene.hero.mp?.now || 0) ? `${spell.name} needs ${at.mp} MP`
             : kind.can?.call(this, m, spell, at);
         if (why != null) {
             if (!this.engaged) return false;
             if (why) this._no(why);
             return true;
         }
-        if (ui.mp) ui.mp.now -= at.mp || 0;
+        this.scene.hero.spend(at.mp || 0);
         ui.bottomControls.startCooldown(at.cd * 1000);
         if (m.who.isAttacking) this._queuedSpell = { spell, at };
         else this._castNow(m, spell, at, true);
@@ -632,8 +626,7 @@ export class FieldDemons {
 
     /** How strong you are (attack times hit points), as a climb weighs it. */
     _strength() {
-        const ui = this.scene.scene.get('UIScene');
-        return (ui?.inventory?.stats?.attack ?? 5) * (ui?.hp?.max ?? 1);
+        return (this.scene.scene.get('UIScene')?.inventory?.stats?.attack ?? 5) * (this.scene.hero.hp?.max ?? 1);
     }
 
     /**
@@ -1316,8 +1309,8 @@ export class FieldDemons {
      * turns it aside); at no hit points left you fall, and come to where you set out.
      */
     _hurt(m, damage, from) {
-        const ui = this.scene.scene.get('UIScene'), me = this.scene.localPlayer, s = me?.sprite;
-        if (!ui?.hp || !s || m.guard > 0 || this.fallen || this._held) return;
+        const hero = this.scene.hero, me = this.scene.localPlayer, s = me?.sprite;
+        if (!hero.hp || !s || m.guard > 0 || this.fallen || this._held) return;
         if (m.blocks > 0) {             // Protect
             m.blocks--;
             m.guard = GUARD_MS / 2;
@@ -1329,14 +1322,14 @@ export class FieldDemons {
         damage = Math.max(1, damage - Math.floor((m.defence || 0) / 2));
         if (m.ward > 0) damage = Math.max(1, Math.round(damage * (1 - m.wardCut)));     // Shield Wall
         if (m.rage) damage = Math.round(damage * (m.rage.hurt || 1));                   // Berserk
-        ui.hp.now = Math.max(0, ui.hp.now - damage);
+        const felled = hero.hurt(damage);
         m.guard = GUARD_MS;
         this.scene.effects.floatText(s.x, s.y - OVER_YOU, short(damage), '#ff6a5a', 20);
         me.playSound?.('hurt');
         s.flashHit?.(120);
         this._knock(me, from, KNOCK);
         this.scene.cameras.main.shake(90, 0.004);
-        if (ui.hp.now > 0) return;
+        if (!felled) return;
         this.fallen = true;
         this.scene._fallenInField = true;           // (GameScene: you don't walk meanwhile)
         me.setVelocity?.(0, 0);
@@ -1344,7 +1337,7 @@ export class FieldDemons {
         this._queued = false;
         this._queuedSpell = null;
         if (availableMoves(me.characterData || {})('hurt')) s.playAnimation('hurt', 'down');
-        ui.notice?.('You fall...', 2000);
+        this.scene.scene.get('UIScene')?.notice?.('You fall...', 2000);
         this.scene.time.delayedCall(FALL_MS, () => this.scene.comeTo?.());
     }
 
@@ -1871,8 +1864,7 @@ export class FieldDemons {
     /** He's beaten: his bar empties, and a fanfare. */
     _bossFalls(f) {
         this._arenaDown(true);
-        const first = !this.scene.flags?.[`cleared-${f.family}`];
-        this.scene.setFlag?.(`cleared-${f.family}`);       // (zones.js `cleared`: its packs hunt you no more, and the road's quest moves on)
+        const first = this.scene.progress?.clear(f.family);       // (progress.js `cleared`: its packs hunt you no more, and the road's quest moves on)
         const ui = this.scene.scene.get('UIScene');
         if (first) ui?.upgrades?.offerFor(f.family);         // (a blessing to choose, once his fight's over: UIScene, Blessings.js)
         ui?.bossBar?.hide(true);
@@ -2061,13 +2053,13 @@ export class FieldDemons {
      * REGROW_MS after, you away from it (out of sight of its post), on the step it was given, to be fought again for
      * what it pays (the user's, November 2026: grind a little for the boss); till then what you beat stays beaten (the
      * user's: back to the healer between fights loses nothing). Looked at once a second. None comes back in sight of
-     * where you come to fallen (`comeToFor`: Highmarket's door has a post three tiles off), so you never come to in a fight.
+     * where you come to fallen (`Progress.comeTo`: Highmarket's door has a post three tiles off), so you never come to in a fight.
      */
     _regrow(feet) {
         const now = this.scene.time.now;
         if (now - (this._regrowT ?? -Infinity) < 1000 || this._arena) return;      // (none in a boss's fight: his ground's the whole clearing, its packs' places in it)
         this._regrowT = now;
-        const city = comeToFor(this.scene.flags);
+        const city = this.scene.progress.comeTo();
         for (const fam of this._up) {
             if (!ZONES[fam] || this._coming.has(fam) || !this._allFell(fam)) continue;
             PACKS.forEach((pack, k) => {
@@ -2119,12 +2111,10 @@ export class FieldDemons {
     }
 
     /**
-     * Do a zone's packs hunt you in it? One in the loop (`ORDER`), not cleared, the zone before it cleared (till then its
-     * wardens keep you out, and the land behind them is no hunting ground), and the hunt on.
+     * Do a zone's packs hunt you in it? The hunt on, and the zone the one you're on (progress.js `hunting`).
      */
     _hunted(fam) {
-        const k = ORDER.indexOf(fam), flags = this.scene.flags;
-        return this.hunt && k >= 0 && !cleared(fam, flags) && (k === 0 || cleared(ORDER[k - 1], flags));
+        return this.hunt && !!this.scene.progress?.hunting(fam);
     }
 
     /** The ground he'll strike, marked red as he raises his weapon: deeper as the blow comes. */

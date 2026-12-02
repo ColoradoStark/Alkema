@@ -7,16 +7,14 @@ import { BottomControls } from '../ui/BottomControls.js';
 import { Minimap } from '../ui/Minimap.js';
 import { QuestTracker } from '../ui/QuestTracker.js';
 import { wayTo } from '../world/questWay.js';
-import { cleared } from '../battle/zones.js';
 import { EnterPrompt } from '../ui/EnterPrompt.js';
 import { BossBar } from '../ui/BossBar.js';
 import { Dialogue, portraitUrl, nightNow } from '../ui/Dialogue.js';
 import { GearScreen } from '../ui/gear/GearScreen.js';
 import { Inventory } from '../inventory/Inventory.js';
 import { Spellbook } from '../magic/Spellbook.js';
-import { Upgrades, lifeAfter, lifeAtStart } from '../upgrades/Upgrades.js';
+import { Upgrades } from '../upgrades/Upgrades.js';
 
-const MP_BACK_MS = 6000;      // out of a fight, a magic point comes back this often (hit points come back only at a healer, the user's)
 const BUTTON_TIERS = 'button-tiers';        // the class's spells' tier paintings, for a moment, to paint the blue button (tools/spellgen.py)
 const TOO_POOR = ["You haven't the gold, I'm afraid. Come back when you have it."];
 import { account } from '../account/account.js';
@@ -32,6 +30,7 @@ export class UIScene extends Scene {
     }
 
     create() {
+        this.hero = this.scene.get('GameScene').hero;       // (hero.js: their hit points, magic and flags, the GameScene's)
         this._addMapVignette();
         this._addGoldenHour();
         this.minimap = new Minimap(this, this.scale.width - 48, 80);
@@ -104,13 +103,10 @@ export class UIScene extends Scene {
         this.upgrades = new Upgrades({ inventory: this.inventory, spellbook: this.spellbook });
         this.inventory.upgrades = this.upgrades;
         // Their magic: full to start, spent casting, coming back slowly out of a fight
-        const mp = gear.stats?.mp?.max || 0;
-        this.mp = { now: mp, max: mp };
-        this._mpMax = mp;       // (what the server reckoned: their upgrades are added in update)
+        // (what the server reckoned: their upgrades are added in update)
         // Their hit points: as their save kept them (the user's: coming back filled them), lost to blows, mended only
         // by a healer; kept in the save as `hp` as they change (update)
-        this.hp = lifeAtStart(account.current?.data?.hp, this.inventory.stats?.hp?.max || gear.stats?.hp?.max || 1);
-        this._hpKept = this.hp.now;
+        this.hero.start(this.inventory.stats?.hp?.max || gear.stats?.hp?.max || 1, gear.stats?.mp?.max || 0);
         this.gear = new GearScreen({
             inventory: this.inventory,
             hero: () => this.scene.get('GameScene')?.localPlayer?.characterData,
@@ -149,7 +145,7 @@ export class UIScene extends Scene {
 
     /** What a healer asks to mend you (Upgrades.healPrice): as much as you're hurt. */
     healPrice() {
-        const hp = this.hp;
+        const hp = this.hero.hp;
         if (!hp?.max || hp.now >= hp.max) return 0;
         return this.upgrades?.healPrice((hp.max - hp.now) / hp.max) ?? 1;
     }
@@ -163,8 +159,7 @@ export class UIScene extends Scene {
 
     /** Mended: hit points and magic full again. */
     _healed(folk) {
-        if (this.hp) this.hp.now = this.hp.max;
-        if (this.mp) this.mp.now = this.mp.max;
+        this.hero.mend();
         audio.play('holy');
         const me = this.scene.get('GameScene')?.localPlayer?.sprite;
         if (me) this.scene.get('GameScene').effects?.floatText(me.x, me.y - 30, 'Healed', '#7ee07e', 18);
@@ -182,11 +177,11 @@ export class UIScene extends Scene {
      */
     tutorUpgrade(text = 'Spend your essence on upgrades to beat them.') {
         const gs = this.scene.get('GameScene');
-        if (gs?.flags?.['tut-upgrade'] || this._tutoring || !this.upgrades) return false;
+        if (gs?.progress?.has('tut-upgrade') || this._tutoring || !this.upgrades) return false;
         this._tutoring = this.upgrades.onChange(() => {
             this._tutoring?.();
             this._tutoring = null;
-            gs?.setFlag?.('tut-upgrade');
+            gs?.progress?.set('tut-upgrade');
             this.bottomControls.point(null);
             this.gear.tutor = false;
             if (this.gear.mode === 'stats') this.gear.render();
@@ -410,13 +405,6 @@ export class UIScene extends Scene {
         this.updatePlayerCount();
     }
 
-    /** Spend magic points (a spell cast); false if there aren't enough. */
-    spendMp(n) {
-        if (!this.mp || this.mp.now < n) return false;
-        this.mp.now -= n;
-        return true;
-    }
-
     update(time, delta) {
         // The attack button shows the weapon you carry, changing as you change it
         const weapon = (this.scene.get('GameScene')?.localPlayer?.characterData?.selections || []).find(s => s.type === 'weapon') || null;
@@ -438,29 +426,9 @@ export class UIScene extends Scene {
         const inFight = !!this.scene.get('GameScene')?.fieldDemons?.engaged;
         // Second Wind (an upgrade): magic comes back faster
         const regen = this.upgrades?.regen ?? 1;
-        // Focus (an upgrade) adds to their magic: as much more as their stats' magic has changed
-        const mpMax = this.inventory?.stats?.mp?.max;
-        if (this.mp && mpMax !== undefined && mpMax !== this._mpMax) {
-            const more = mpMax - (this._mpMax ?? mpMax);
-            this._mpMax = mpMax;
-            this.mp.max = Math.max(0, this.mp.max + more);
-            this.mp.now = Math.max(0, Math.min(this.mp.max, this.mp.now + more));
-        }
-        if (this.mp && !inFight && this.mp.now < this.mp.max) {
-            this._mpBack = (this._mpBack || 0) + delta;
-            if (this._mpBack >= MP_BACK_MS / regen) {
-                this._mpBack = 0;
-                this.mp.now++;
-            }
-        }
-        if (this.hp) {
-            const max = this.inventory?.stats?.hp?.max;
-            if (max && max !== this.hp.max) Object.assign(this.hp, lifeAfter(this.hp, max));
-            if (this.hp.now !== this._hpKept) {
-                this._hpKept = this.hp.now;
-                account.updateProgress({ hp: this.hp.now });
-            }
-        }
+        // Focus (an upgrade) adds to their magic, Strength of Arm to their hit points (hero.js `follow`)
+        this.hero.follow(this.inventory?.stats?.hp?.max, this.inventory?.stats?.mp?.max);
+        if (!inFight) this.hero.magicBack(delta, false, regen);
         // A menu open: it has the pad's and the buttons' room (the user's), only the tab bar showing
         this.bottomControls.setControlsShown(!this.gear?.visible);
         // (a page layer over the canvas: kept off the black of a door's card and a boss's name)
@@ -470,7 +438,8 @@ export class UIScene extends Scene {
         this._calmT = fight?.engaged || !clear ? 0 : this._calmT + delta;
         if (this.upgrades?.offer && !this.blessings.visible && this._calmT >= CALM_MS) this.blessings.show();
         this.upgradeBanner.update(clear && !this.blessings.visible);
-        this.topBar.setBars(this.hp?.now ?? 1, this.hp?.max ?? 1, this.mp?.now ?? 0, this.mp?.max ?? 0);
+        const { hp, mp } = this.hero;
+        this.topBar.setBars(hp?.now ?? 1, hp?.max ?? 1, mp?.now ?? 0, mp?.max ?? 0);
         const dayNight = this.scene.get('GameScene')?.dayNight;
         if (dayNight && this.goldenHour) this.goldenHour.setAlpha(1 - dayNight.dark);
         const gameScene = this.scene.get('GameScene');
@@ -506,9 +475,9 @@ export class UIScene extends Scene {
         const town = gameScene.town;
         this.minimap.setVisible(true);
         this.minimap.setTown(town);
-        if (this.hp?.max) this.quests.setHealth(this.hp.now / this.hp.max, town ? gameScene._townPlace : me);
+        if (this.hero.hp?.max) this.quests.setHealth(this.hero.hp.now / this.hero.hp.max, town ? gameScene._townPlace : me);
         const guide = gameScene.roadGuide;
-        this.quests.setRoad(zone => cleared(zone, gameScene.flags, gameScene.fieldDemons?._strength() ?? 0), guide?.tally);
+        this.quests.setRoad(zone => gameScene.progress.cleared(zone), guide?.tally);
         const quest = this.quests.current;
         this.minimap.update(me, others, this.questTarget(quest, gameScene), !town && quest === this.quests.road ? guide?.trail : null);
         this.minimap.setLost(town ? 0 : gameScene.world?.forest?.lost ?? 0);
